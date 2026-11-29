@@ -153,9 +153,19 @@ impl AppsService {
     }
 
     fn launch_meta(&self, meta: &AppMeta) -> AppResult<()> {
-        let target = meta
-            .launch
+        // AUMID önceden çözülemediyse (açılışta kabuk hazır değildi) şimdi yeniden
+        // dene: tarayıcı web uygulamasının exe'si yalnızca düz tarayıcıyı açar.
+        let fresh = match (&meta.launch, &meta.aumid) {
+            (Some(launcher::LaunchTarget::Exe(_)), Some(aumid)) => {
+                shell_info(Some(aumid), None)
+                    .aumid_resolves
+                    .then(|| launcher::LaunchTarget::Aumid(aumid.clone()))
+            }
+            _ => None,
+        };
+        let target = fresh
             .as_ref()
+            .or(meta.launch.as_ref())
             .ok_or_else(|| AppError::UnknownApp(meta.name.clone()))?;
         launcher::launch(target)?;
         self.refresh_soon();
@@ -407,6 +417,10 @@ struct PollerCache {
     /// yalnızca AUMID'siz pencere ilk saniyelerde yeniden sorulur (bkz. `AUMID_GRACE`).
     windows: HashMap<(isize, u32), WindowIdentity>,
     meta: HashMap<String, AppMeta>,
+    /// AUMID'si olup kabukta çözülemeyen uygulamalar → son deneme. Açılışta kabuk
+    /// hazır olmayabilir; bunlar `UNRESOLVED_RETRY` sonra yeniden çözülür (yoksa
+    /// web uygulaması kalıcı olarak tarayıcı ikonu ve tarayıcı exe'siyle kalırdı).
+    unresolved: HashMap<String, Instant>,
     /// Sabitlenmemiş açık uygulamaların ilk görülme sırası (ikonlar zıplamasın).
     order: Vec<String>,
     last_foreground: isize,
@@ -416,6 +430,11 @@ struct PollerCache {
 /// Firefox web uygulamaları: `-taskbar-tab`). Bu süre boyunca AUMID'siz pencere
 /// yeniden sorulur; yoksa o pencere tarayıcının grubunda kalırdı.
 const AUMID_GRACE: Duration = Duration::from_secs(15);
+const UNRESOLVED_RETRY: Duration = Duration::from_secs(20);
+
+fn unresolved(meta: &AppMeta) -> bool {
+    meta.aumid.is_some() && !matches!(meta.launch, Some(launcher::LaunchTarget::Aumid(_)) | None)
+}
 
 pub fn spawn_poller(app: AppHandle, wake: Receiver<()>) {
     let spawned = std::thread::Builder::new()
@@ -472,6 +491,18 @@ fn build(app: &AppHandle, cache: &mut PollerCache) -> (Vec<AppItem>, HashMap<Str
     crate::win::window_fx::track(&raws.iter().map(|r| r.hwnd).collect::<Vec<_>>());
     cache.windows.retain(|k, _| alive.contains(k));
 
+    // Çözülemeyen AUMID'leri ara ara yeniden çöz.
+    let stale: Vec<String> = cache
+        .unresolved
+        .iter()
+        .filter(|(_, t)| t.elapsed() >= UNRESOLVED_RETRY)
+        .map(|(id, _)| id.clone())
+        .collect();
+    for id in stale {
+        cache.unresolved.remove(&id);
+        cache.meta.remove(&id);
+    }
+
     let mut groups: HashMap<String, Vec<WindowInfo>> = HashMap::new();
     let mut seen_order: Vec<String> = Vec::new();
     for raw in raws {
@@ -492,6 +523,9 @@ fn build(app: &AppHandle, cache: &mut PollerCache) -> (Vec<AppItem>, HashMap<Str
         };
         if !cache.meta.contains_key(&id) {
             let meta = resolve_meta(aumid.as_deref(), exe.as_deref(), &raw.title);
+            if unresolved(&meta) {
+                cache.unresolved.insert(id.clone(), Instant::now());
+            }
             cache.meta.insert(id.clone(), meta);
         }
         if !groups.contains_key(&id) {
@@ -508,6 +542,9 @@ fn build(app: &AppHandle, cache: &mut PollerCache) -> (Vec<AppItem>, HashMap<Str
         if !cache.meta.contains_key(&p.id) {
             let mut meta = resolve_meta(p.aumid.as_deref(), p.exe.as_deref(), &p.name);
             meta.name = p.name.clone();
+            if unresolved(&meta) {
+                cache.unresolved.insert(p.id.clone(), Instant::now());
+            }
             cache.meta.insert(p.id.clone(), meta);
         }
     }
