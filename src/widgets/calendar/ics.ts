@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import ICAL from "ical.js";
 import { commands } from "../../lib/ipc";
 import { t } from "../../lib/i18n";
@@ -32,8 +32,11 @@ export type CalEvent = {
 
 type Source = { events: IcalEvent[] };
 
-const REFRESH_MS = 15 * 60 * 1000;
-const RETRY_MS = 2 * 60 * 1000;
+/** Arka planda yenileme: telefonda eklenen etkinlik ~1 dk içinde gelsin. */
+const REFRESH_MS = 60 * 1000;
+/** Panel açılınca bundan eskiyse hemen yenile. */
+const OPEN_FRESH_MS = 15 * 1000;
+const RETRY_MS = 60 * 1000;
 /** Çok eski, sonsuz tekrarlı etkinliklerde döngüyü sınırla. */
 const MAX_OCCURRENCES = 20_000;
 
@@ -101,26 +104,52 @@ function load(url: string): Promise<void> {
   return job;
 }
 
-/** Abonelikleri getirir; panel her açıldığında eskiyse (15 dk) yeniler. */
+/**
+ * Abonelikleri getirir. Açılışta 15 sn'den eskiyse, sonra dakikada bir yeniler;
+ * `refresh()` hepsini hemen yeniden indirir.
+ */
 export function useIcsSources(urls: string[]) {
   const key = urls.join("\n");
   const [version, setVersion] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const reload = useCallback(
+    (maxAge: number) => {
+      const list = key ? key.split("\n") : [];
+      const stale = list.filter((u) => {
+        const e = cache.get(u);
+        return !e || Date.now() - e.at > maxAge;
+      });
+      if (stale.length === 0) return Promise.resolve(false);
+      return Promise.all(stale.map(load)).then(() => true);
+    },
+    [key],
+  );
 
   useEffect(() => {
-    const list = key ? key.split("\n") : [];
-    const stale = list.filter((u) => {
-      const e = cache.get(u);
-      return !e || Date.now() - e.at > REFRESH_MS;
-    });
-    if (stale.length === 0) return;
     let alive = true;
-    Promise.all(stale.map(load)).then(() => {
-      if (alive) setVersion((v) => v + 1);
-    });
+    const run = (maxAge: number) =>
+      reload(maxAge).then((changed) => {
+        if (alive && changed) setVersion((v) => v + 1);
+      });
+    void run(OPEN_FRESH_MS);
+    const timer = window.setInterval(() => {
+      // Görünmeyen pencerede boşuna indirme yapma.
+      if (document.visibilityState === "visible") void run(REFRESH_MS - 1000);
+    }, REFRESH_MS);
     return () => {
       alive = false;
+      window.clearInterval(timer);
     };
-  }, [key]);
+  }, [reload]);
+
+  const refresh = useCallback(() => {
+    setRefreshing(true);
+    void reload(-1).then(() => {
+      setRefreshing(false);
+      setVersion((v) => v + 1);
+    });
+  }, [reload]);
 
   return useMemo(() => {
     const entries = (key ? key.split("\n") : []).map((u) => cache.get(u));
@@ -128,10 +157,12 @@ export function useIcsSources(urls: string[]) {
       sources: entries.map((e) => e?.source ?? null),
       loading: entries.some((e) => !e),
       failed: entries.filter((e) => e?.error).length,
+      refreshing,
+      refresh,
     };
     // `version` yenileme sonrası yeni nesne üretmek için.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, version]);
+  }, [key, version, refreshing, refresh]);
 }
 
 /** [from, to) aralığına düşen tüm etkinlikler (tekrarlar açılmış), başlangıca göre sıralı. */

@@ -10,7 +10,7 @@ import {
   startOfWeek,
 } from "date-fns";
 import { useConfig } from "../../lib/store";
-import { ChevronIcon, ChevronLeftIcon } from "../icons";
+import { ChevronIcon, ChevronLeftIcon, RefreshIcon } from "../icons";
 import { IconButton } from "../ui";
 import { LinkButton, PanelHeader } from "../ui/panel";
 import { eventsBetween, useIcsSources, type CalEvent } from "./ics";
@@ -67,7 +67,7 @@ function timeColumn(ev: CalEvent, day: Date): [string, string | null] {
 export function CalendarPopup() {
   const config = useConfig();
   const urls = config?.widgets.calendar?.icsUrls ?? NO_URLS;
-  const { sources, loading, failed } = useIcsSources(urls);
+  const { sources, loading, failed, refreshing, refresh } = useIcsSources(urls);
 
   const [now] = useState(() => new Date());
   const today = useMemo(() => startOfDay(now), [now]);
@@ -131,6 +131,16 @@ export function CalendarPopup() {
           <>
             {(!isSameMonth(month, today) || !isToday) && (
               <LinkButton onClick={goToday}>{t("Bugün")}</LinkButton>
+            )}
+            {urls.length > 0 && (
+              <IconButton
+                aria-label={t("Takvimi yenile")}
+                onClick={refresh}
+                className={styles.refresh}
+                data-spin={refreshing || undefined}
+              >
+                <RefreshIcon size={15} />
+              </IconButton>
             )}
             <IconButton aria-label={t("Önceki ay")} onClick={() => goMonth(-1)}>
               <ChevronLeftIcon size={16} />

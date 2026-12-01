@@ -151,6 +151,7 @@ export const EN: Record<string, string> = {
   "(Başlıksız)": "(Untitled)",
   "Tüm gün": "All day",
   "Önceki ay": "Previous month",
+  "Takvimi yenile": "Refresh calendar",
   "Sonraki ay": "Next month",
   etkinlik: "events",
   "Takvim bağlı değil. Google Takvim'in “iCal biçiminde gizli adres”ini ayarlara ekleyince etkinlikler burada görünür.":

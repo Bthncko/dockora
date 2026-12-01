@@ -264,3 +264,13 @@
   font-size: var(--fs-xs);
   color: var(--danger);
 }
+
+.refresh[data-spin] svg {
+  animation: cal-spin 900ms linear infinite;
+}
+
+@keyframes cal-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
