@@ -3,6 +3,7 @@ import { commands, events, report, type BtDevice, type WifiNetwork } from "../..
 import { useService } from "../../lib/useService";
 import { Toggle } from "../../windows/settings/controls";
 import {
+  AlertIcon,
   BluetoothIcon,
   EthernetIcon,
   HeadphonesIcon,
@@ -26,7 +27,7 @@ export function RadiosPopup({ page }: { page?: string }) {
   return page === "bluetooth" ? <BluetoothPanel /> : <WifiPanel />;
 }
 
-function useSettings(page: "wifi" | "bluetooth") {
+function useSettings(page: "wifi" | "wifi-sign-in" | "bluetooth") {
   const close = usePopupClose();
   return () => {
     commands.openSystemSettings(page).catch(report("open_system_settings"));
@@ -43,6 +44,7 @@ function WifiPanel() {
   const radios = useService(commands.getRadios, events.radios);
   const wifi = radios?.wifi;
   const openSettings = useSettings("wifi");
+  const signIn = useSettings("wifi-sign-in");
   const [result, setResult] = useState<Scan>({ key: "", list: null, error: null });
   const [attempt, setAttempt] = useState(0);
   const [open, setOpen] = useState<string | null>(null);
@@ -122,6 +124,22 @@ function WifiPanel() {
           </span>
         </button>
       )}
+      {on && radios?.actionRequired && (
+        <section className={styles.action} role="status">
+          <AlertIcon size={18} />
+          <div>
+            <span className={styles.wiredTitle}>{t("Ek bir eylem gerekiyor")}</span>
+            <span className={styles.wiredHint}>
+              {radios.ssid
+                ? t("{ssid} internete çıkmak için giriş yapmanı istiyor.", { ssid: radios.ssid })
+                : t("Bu ağ internete çıkmak için giriş yapmanı istiyor.")}
+            </span>
+            <button type="button" className={styles.primary} onClick={signIn}>
+              {t("Giriş sayfasını aç")}
+            </button>
+          </div>
+        </section>
+      )}
       {!wifi ? (
         <p className={styles.note}>{t("Wi-Fi bağdaştırıcısı yok.")}</p>
       ) : !on ? (
@@ -145,6 +163,7 @@ function WifiPanel() {
             <li key={n.ssid}>
               <Network
                 network={n}
+                actionRequired={n.connected && !!radios?.actionRequired}
                 expanded={open === n.ssid}
                 onToggle={() => setOpen((o) => (o === n.ssid ? null : n.ssid))}
                 onSettings={openSettings}
@@ -162,11 +181,14 @@ function WifiPanel() {
 
 function Network({
   network: n,
+  actionRequired,
   expanded,
   onToggle,
   onSettings,
 }: {
   network: WifiNetwork;
+  /** Bağlı ama tarayıcıdan giriş bekliyor. */
+  actionRequired: boolean;
   expanded: boolean;
   onToggle: () => void;
   onSettings: () => void;
@@ -224,7 +246,9 @@ function Network({
   };
 
   const state = n.connected
-    ? t("Bağlı")
+    ? actionRequired
+      ? t("Bağlı, eylem gerekiyor")
+      : t("Bağlı")
     : n.saved
       ? t("Kayıtlı")
       : n.enterprise

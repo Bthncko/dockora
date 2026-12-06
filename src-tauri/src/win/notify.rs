@@ -13,8 +13,9 @@
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
-use windows::Win32::Foundation::RECT;
+use windows::Win32::Foundation::{POINT, RECT};
 use windows::Win32::UI::WindowsAndMessaging::{
+    GetCursorPos, GetWindowRect,
     HWND_TOPMOST, IsWindowVisible, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SetWindowPos,
     ShowWindow,
 };
@@ -160,6 +161,24 @@ pub fn before_show(app: &AppHandle) {
                 height: f64::from(h) / scale,
             },
         );
+    }
+}
+
+/// İmleç görünen kart penceresinin içinde mi.
+pub fn cursor_inside(app: &AppHandle) -> bool {
+    let Ok(hwnd) = window(app).and_then(|w| Ok(w.hwnd()?)) else {
+        return false;
+    };
+    let mut p = POINT::default();
+    let mut r = RECT::default();
+    unsafe {
+        IsWindowVisible(hwnd).as_bool()
+            && GetCursorPos(&mut p).is_ok()
+            && GetWindowRect(hwnd, &mut r).is_ok()
+            && p.x >= r.left
+            && p.x < r.right
+            && p.y >= r.top
+            && p.y < r.bottom
     }
 }
 

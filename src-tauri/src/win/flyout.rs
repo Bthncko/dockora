@@ -187,6 +187,7 @@ pub fn show(app: &AppHandle, payload: Show, app_id: Option<&str>) -> bool {
                     "caps" => cfg.lock_keys.caps,
                     "num" => cfg.lock_keys.num,
                     "scroll" => cfg.lock_keys.scroll,
+                    "touchpad" => cfg.lock_keys.touchpad,
                     _ => cfg.lock_keys.insert,
                 }
         }

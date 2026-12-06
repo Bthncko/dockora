@@ -427,6 +427,13 @@ export function Flyouts({ config }: { config: Config }) {
               f={f}
               off={off}
               section="lockKeys"
+              field="touchpad"
+              label={t("Dokunmatik yüzey")}
+            />
+            <Opt
+              f={f}
+              off={off}
+              section="lockKeys"
               field="bold"
               label={t("Kalın yazı")}
               hint={t("Kart metni kalın yazılır.")}

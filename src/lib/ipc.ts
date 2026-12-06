@@ -24,7 +24,7 @@ export type NotifyPosition = { anchor: NotifyAnchor; x: number; y: number };
 export type FlyoutMonitor = "primary" | "cursor" | "focused";
 export type FlyoutEasing = "linear" | "sine" | "quad" | "cubic";
 export type FlyoutMediaBackground = "none" | "coverGlow" | "risingGlow" | "blur";
-export type FlyoutLockKey = "caps" | "num" | "scroll" | "insert";
+export type FlyoutLockKey = "caps" | "num" | "scroll" | "insert" | "touchpad";
 
 /** Ekran üstü kartlar (flyout). `placement`: alt kenarda `y` dock'un üstünden ölçülür. */
 export type FlyoutsConfig = {
@@ -63,6 +63,7 @@ export type FlyoutsConfig = {
     num: boolean;
     scroll: boolean;
     insert: boolean;
+    touchpad: boolean;
     bold: boolean;
     animated: boolean;
   };
@@ -253,6 +254,8 @@ export type RadiosState = {
   signal: number | null;
   /** İnternet kablodan (Ethernet) geliyor. */
   ethernet: boolean;
+  /** Wi-Fi bağlı ama internet için tarayıcıdan giriş gerekiyor. */
+  actionRequired: boolean;
 };
 
 export type SpotifyStatus = {
@@ -456,6 +459,7 @@ export const commands = {
   openSystemSettings: (
     page:
       | "wifi"
+      | "wifi-sign-in"
       | "ethernet"
       | "bluetooth"
       | "sound"
@@ -620,9 +624,9 @@ export const commands = {
   aiUsageRefresh: () => invoke<void>("ai_usage_refresh"),
   getBrightness: () => invoke<number | null>("get_brightness"),
   notifyLayout: (width: number, height: number) => invoke<void>("notify_layout", { width, height }),
+  notifyHovered: () => invoke<boolean>("notify_hovered"),
   /** Flyout penceresi: içerik boyutu (CSS px, tam pencere); konumlar ve gösterir. 0 → gizle. */
-  flyoutLayout: (width: number, height: number) =>
-    invoke<void>("flyout_layout", { width, height }),
+  flyoutLayout: (width: number, height: number) => invoke<void>("flyout_layout", { width, height }),
   /** Kart sayfası dinleyicisini kaydetti (bekleyen kart varsa gönderilir). */
   flyoutReady: () => invoke<void>("flyout_ready"),
   flyoutHide: () => invoke<void>("flyout_hide"),

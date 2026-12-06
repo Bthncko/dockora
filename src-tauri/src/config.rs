@@ -229,6 +229,8 @@ pub struct FlyoutLockKeys {
     pub num: bool,
     pub scroll: bool,
     pub insert: bool,
+    /// Dokunmatik yüzey açıldı / kapandı.
+    pub touchpad: bool,
     pub bold: bool,
     pub animated: bool,
 }
@@ -242,6 +244,7 @@ impl Default for FlyoutLockKeys {
             num: true,
             scroll: true,
             insert: false,
+            touchpad: true,
             bold: true,
             animated: true,
         }

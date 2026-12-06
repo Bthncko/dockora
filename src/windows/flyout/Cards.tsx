@@ -27,6 +27,7 @@ import {
   ShuffleIcon,
   SpeakerIcon,
   SunIcon,
+  TouchpadIcon,
 } from "../../widgets/icons";
 import { artAccent } from "./accent";
 import { Slider } from "./Slider";
@@ -297,6 +298,8 @@ function lockText(key: FlyoutLockKey, on: boolean) {
       return on ? t("Scroll Lock açık") : t("Scroll Lock kapalı");
     case "insert":
       return on ? t("Üzerine yazma modu") : t("Ekleme modu");
+    case "touchpad":
+      return on ? t("Dokunmatik yüzey açık") : t("Dokunmatik yüzey kapalı");
   }
 }
 
@@ -319,7 +322,13 @@ export function LockCard({
         data-on={on || undefined}
         data-animated={cfg.animated || undefined}
       >
-        {lockKey === "insert" ? <KeyboardIcon size={20} /> : <LockIcon size={20} />}
+        {lockKey === "insert" ? (
+          <KeyboardIcon size={20} />
+        ) : lockKey === "touchpad" ? (
+          <TouchpadIcon size={20} />
+        ) : (
+          <LockIcon size={20} />
+        )}
       </span>
       <span className={styles.lockText}>{lockText(lockKey, on)}</span>
     </div>

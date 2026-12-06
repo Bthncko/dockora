@@ -276,6 +276,14 @@ export const KeyboardIcon = (p: IconProps) => (
   </Svg>
 );
 
+/** Dokunmatik yüzey. */
+export const TouchpadIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="4" y="4.5" width="16" height="15" rx="2.5" />
+    <path d="M4 15h16M12 15v4.5" />
+  </Svg>
+);
+
 export const PhoneIcon = (p: IconProps) => (
   <Svg {...p}>
     <rect x="7" y="3" width="10" height="18" rx="2.5" />
@@ -376,20 +384,38 @@ export const DesktopIcon = (p: IconProps) => (
 
 // --- radyolar ------------------------------------------------------------------
 
-export function WifiIcon({ bars, off, ...p }: IconProps & { bars: number; off: boolean }) {
+export function WifiIcon({
+  bars,
+  off,
+  disconnected = false,
+  ...p
+}: IconProps & { bars: number; off: boolean; disconnected?: boolean }) {
   // 0–5 çubuk → 3 yay. Görünmeyen yaylar soluk.
-  const arcs = off ? 0 : Math.ceil((Math.min(bars, 5) / 5) * 3);
+  const arcs = off || disconnected ? 0 : Math.ceil((Math.min(bars, 5) / 5) * 3);
   const dim = (i: number) => ({ opacity: arcs >= i ? 1 : 0.28 });
   return (
     <Svg {...p}>
       <path d="M2.5 9a14 14 0 0 1 19 0" style={dim(3)} />
       <path d="M5.8 12.4a9.3 9.3 0 0 1 12.4 0" style={dim(2)} />
       <path d="M9 15.7a4.6 4.6 0 0 1 6 0" style={dim(1)} />
-      <circle cx="12" cy="19" r="1.3" fill="currentColor" stroke="none" />
+      {/* Açık ama hiçbir ağa bağlı değil: nokta yerine sağ altta çarpı. */}
+      {disconnected && !off ? (
+        <path d="M15.5 16l5 5M20.5 16l-5 5" strokeWidth={2.2} />
+      ) : (
+        <circle cx="12" cy="19" r="1.3" fill="currentColor" stroke="none" />
+      )}
       {off && <path d="M4 4l16 16" />}
     </Svg>
   );
 }
+
+/** Kullanıcıdan bir eylem bekleniyor. */
+export const AlertIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M12 7.8v5M12 16.2h.01" />
+  </Svg>
+);
 
 /** Kablolu bağlantı: ağ prizi (RJ45). */
 export const EthernetIcon = (p: IconProps) => (

@@ -91,17 +91,41 @@ export function NotifyWindow() {
     latest.current = cards;
   }, [cards]);
 
-  // Süre sayacı: üstündeyken durur.
+  // Süre sayacı: üstündeyken durur. Geçen süre saatten ölçülür (zamanlayıcı
+  // seyrekleşse de kartlar zamanında kapanır).
   const ticking = !hover && cards.some((c) => !c.leaving);
   useEffect(() => {
     if (!ticking) return;
-    const step = 250;
+    let last = performance.now();
     const timer = window.setInterval(() => {
+      const now = performance.now();
+      const step = now - last;
+      last = now;
       latest.current.filter((c) => !c.leaving && c.left - step <= 0).forEach((c) => dismiss(c.id));
       setCards((cs) => cs.map((c) => (c.leaving ? c : { ...c, left: c.left - step })));
-    }, step);
+    }, 250);
     return () => window.clearInterval(timer);
   }, [ticking]);
+
+  // "Üstünde" takılı kalmasın: pencere odak almadığından imleç çıkınca ayrılma
+  // olayı bazen gelmiyor; imlecin gerçek yerini sor.
+  useEffect(() => {
+    if (!hover) return;
+    const timer = window.setInterval(() => {
+      commands
+        .notifyHovered()
+        .then((inside) => {
+          if (!inside) setHover(false);
+        })
+        .catch(() => setHover(false));
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [hover]);
+
+  // Kartlar bitince bir sonraki yığın "üstünde" bilgisini taşımasın.
+  useEffect(() => {
+    if (cards.length === 0) setHover(false); // eslint-disable-line react-hooks/set-state-in-effect
+  }, [cards.length]);
 
   // Yığın boyu → pencere boyu (0: gizle).
   useLayoutEffect(() => {

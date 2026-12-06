@@ -70,6 +70,41 @@
 
 /* Dalganın hareketi Bar.tsx → useWave (zamanlayıcı; CSS animasyonu boşta pahalıydı). */
 
+/* Tam dolu: dalga yok, sıvı karoyu tamamen doldurur. */
+.battery[data-full] .liquid {
+  background: var(--fill-color);
+}
+
+.battery[data-full] .wave {
+  display: none;
+}
+
+.battery[data-full] .inLiquid {
+  clip-path: inset(0);
+}
+
+/* Tam doluyken arada bir soldan sağa geçen çapraz parlama (Bar.tsx → useFullSheen). */
+.sheen {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    transparent 30%,
+    rgba(255, 255, 255, 0.5) 50%,
+    transparent 70%
+  );
+  transform: translateX(-100%);
+  animation: sheen 1100ms var(--ease-out) forwards;
+}
+
+@keyframes sheen {
+  to {
+    transform: translateX(100%);
+  }
+}
+
 /* Takıldığı an: alttan yukarı geçen parıltı. */
 .shine {
   position: absolute;
@@ -133,6 +168,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .shine,
+  .sheen,
   .badge {
     animation: none;
   }

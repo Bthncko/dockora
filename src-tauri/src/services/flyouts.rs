@@ -22,10 +22,14 @@ use tauri::{AppHandle, Manager as _};
 use windows::Win32::Foundation::{HANDLE, HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
 use windows::Win32::Media::Audio::{eMultimedia, eRender};
-use windows::Win32::System::Com::{CLSCTX_ALL};
+use windows::Win32::System::Com::CLSCTX_ALL;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Power::{
     DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS, PowerSettingRegisterNotification,
+};
+use windows::Win32::System::Registry::{
+    HKEY, HKEY_CURRENT_USER, KEY_NOTIFY, REG_NOTIFY_CHANGE_LAST_SET, RegCloseKey,
+    RegNotifyChangeKeyValue, RegOpenKeyExW,
 };
 use windows::Win32::System::SystemServices::GUID_DEVICE_POWER_POLICY_VIDEO_BRIGHTNESS;
 use windows::Win32::System::Threading::GetCurrentThreadId;
@@ -46,7 +50,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx, WH_KEYBOARD_LL, WINDOW_EX_STYLE,
     WINDOW_STYLE, WM_APP, WM_HOTKEY, WM_INPUT, WM_KEYUP, WM_SYSKEYUP, WM_TIMER,
 };
-use windows::core::w;
+use windows::core::{PCWSTR, w};
+use windows_registry::CURRENT_USER;
 
 use super::audio_devices;
 use super::flylog::log;
@@ -214,6 +219,74 @@ pub fn spawn(app: &AppHandle) {
         eprintln!("[flyout] kanca başlatılamadı: {e}");
     }
     subscribe_brightness();
+    let handle = app.clone();
+    let _ = thread::Builder::new()
+        .name("flyout-touchpad".into())
+        .spawn(move || watch_touchpad(&handle));
+}
+
+// --- dokunmatik yüzey ---------------------------------------------------------
+
+/// Windows dokunmatik yüzeyi açıp kapatınca (Ayarlar, Fn tuşu) bu değeri yazar.
+const TOUCHPAD_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\PrecisionTouchPad\Status";
+
+fn touchpad_enabled() -> Option<bool> {
+    CURRENT_USER
+        .open(TOUCHPAD_KEY)
+        .ok()?
+        .get_u32("Enabled")
+        .ok()
+        .map(|v| v != 0)
+}
+
+/// Anahtar değişince (eşzamanlı bekleme, yoklama yok) durum değiştiyse kart.
+/// Hassas dokunmatik yüzeyi olmayan makinede anahtar yok: iş parçacığı biter.
+fn watch_touchpad(app: &AppHandle) {
+    let path = crate::win::wide(TOUCHPAD_KEY);
+    let mut key = HKEY::default();
+    let opened = unsafe {
+        RegOpenKeyExW(
+            HKEY_CURRENT_USER,
+            PCWSTR(path.as_ptr()),
+            None,
+            KEY_NOTIFY,
+            &mut key,
+        )
+    };
+    if opened.is_err() {
+        log("dokunmatik yüzey anahtarı yok, izlenmiyor");
+        return;
+    }
+    let mut last = touchpad_enabled();
+    loop {
+        let changed =
+            unsafe { RegNotifyChangeKeyValue(key, false, REG_NOTIFY_CHANGE_LAST_SET, None, false) };
+        if changed.is_err() {
+            log("dokunmatik yüzey izlemesi durdu");
+            break;
+        }
+        let now = touchpad_enabled();
+        if now != last
+            && let Some(on) = now
+        {
+            log(&format!(
+                "dokunmatik yüzey {}",
+                if on { "açık" } else { "kapalı" }
+            ));
+            flyout::show(
+                app,
+                Show::LockKey {
+                    key: "touchpad",
+                    on,
+                },
+                None,
+            );
+        }
+        last = now;
+    }
+    unsafe {
+        let _ = RegCloseKey(key);
+    }
 }
 
 // --- kanca --------------------------------------------------------------------

@@ -171,6 +171,7 @@ pub fn run() {
             commands::media_timeline,
             commands::media_seek,
             commands::notify_layout,
+            commands::notify_hovered,
             commands::notify_test,
             commands::notify_activate,
             commands::wifi_scan,

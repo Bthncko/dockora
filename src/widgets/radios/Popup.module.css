@@ -52,6 +52,33 @@
   color: var(--text-2);
 }
 
+/* Ağ tarayıcıdan giriş istiyor. */
+.action {
+  flex: none;
+  display: flex;
+  gap: 10px;
+  padding: 10px;
+  border-radius: var(--r-tile);
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+}
+
+.action > svg {
+  flex: none;
+  color: var(--warn);
+}
+
+.action > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.action .primary {
+  margin-top: 6px;
+}
+
 .error {
   display: flex;
   flex-direction: column;

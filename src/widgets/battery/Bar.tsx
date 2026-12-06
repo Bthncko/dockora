@@ -29,7 +29,7 @@ function usePlugPulse(plugged: boolean | undefined) {
  * işliyordu: boşta tek çekirdeğin ~%12'si. Zamanlayıcıyla yalnızca adım
  * anlarında çizilir: ~%2. Hız: şarjda hızlı, prizde orta, pilde yavaş.
  */
-function useWave(power: PowerState | undefined) {
+function useWave(power: PowerState | undefined, full: boolean) {
   const ref = useRef<SVGSVGElement>(null);
   const reduced = useReducedMotion();
   // Dock görünmezken (tam ekran) dalga durur; dönünce kaldığı yerden sürer.
@@ -45,7 +45,7 @@ function useWave(power: PowerState | undefined) {
       el.style.transform = "";
       return;
     }
-    if (!visible) return;
+    if (!visible || full) return;
     let i = step.current % steps;
     const id = window.setInterval(() => {
       i = (i + 1) % steps;
@@ -54,15 +54,37 @@ function useWave(power: PowerState | undefined) {
       el.style.transform = `translateX(${(-50 * i) / steps}%)`;
     }, period / steps);
     return () => window.clearInterval(id);
-  }, [reduced, visible, period, steps, !power]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [reduced, visible, period, steps, full, !power]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return ref;
+}
+
+/** Tam dolu (prizde, %100): dalga yok; arada bir çapraz parlama geçer.
+ *  Sürekli CSS animasyonu yerine zamanlayıcı: boşta her karede çizim yok. */
+const SHEEN_EVERY_MS = 7000;
+
+function useFullSheen(full: boolean) {
+  const reduced = useReducedMotion();
+  const visible = useDockVisible();
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (!full || reduced || !visible) return;
+    const first = window.setTimeout(() => setN((v) => v + 1), 600);
+    const id = window.setInterval(() => setN((v) => v + 1), SHEEN_EVERY_MS);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(id);
+    };
+  }, [full, reduced, visible]);
+  return full ? n : 0;
 }
 
 export function BatteryBar() {
   const power = useService(commands.getPower, events.power);
   const pulse = usePlugPulse(power?.plugged);
-  const wave = useWave(power);
+  const full = !!power && power.plugged && !power.charging && power.percent >= 100;
+  const wave = useWave(power, full);
+  const sheen = useFullSheen(full);
   // Pil yoksa (masaüstü PC) widget gizlenir.
   if (!power) return null;
 
@@ -97,6 +119,7 @@ export function BatteryBar() {
       className={styles.battery}
       data-level={level}
       data-charging={power.charging || undefined}
+      data-full={full || undefined}
       style={{ "--level": `${pct}%` } as CSSProperties}
       title={t("Pil %{p} — {state}\nSağ tık: pil ayarları", { p: power.percent, state })}
       aria-label={t("Pil yüzde {p}, {state}", { p: power.percent, state })}
@@ -112,6 +135,7 @@ export function BatteryBar() {
         </svg>
       </span>
       {pulse > 0 && <span key={pulse} className={styles.shine} aria-hidden />}
+      {sheen > 0 && <span key={`s${sheen}`} className={styles.sheen} aria-hidden />}
       {/* Sayı iki kat: sıvının üstünde açık, içinde koyu (kırpılarak). */}
       <span className={styles.number} aria-hidden>
         {pct}

@@ -95,8 +95,7 @@ pub fn scan(fresh: bool) -> Result<Vec<WifiNetwork>, String> {
         .and_then(|r| r.AvailableNetworks())
         .map_err(|e| e.message())?;
 
-    let connected = NetworkInformation::GetInternetConnectionProfile()
-        .ok()
+    let connected = super::radios::current_profile()
         .filter(|p| p.IsWlanConnectionProfile().unwrap_or(false))
         .and_then(|p| p.WlanConnectionProfileDetails().ok())
         .and_then(|d| d.GetConnectedSsid().ok())

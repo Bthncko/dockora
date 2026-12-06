@@ -5,7 +5,14 @@ import { BluetoothIcon, ChevronIcon, EthernetIcon, WifiIcon } from "../icons";
 import { SplitPill, Tile } from "../ui";
 import { t } from "../../lib/i18n";
 
-const EMPTY = { wifi: null, bluetooth: null, ssid: null, signal: null, ethernet: false };
+const EMPTY = {
+  wifi: null,
+  bluetooth: null,
+  ssid: null,
+  signal: null,
+  ethernet: false,
+  actionRequired: false,
+};
 /** Wi-Fi bağdaştırıcısı olmayan bilgisayarda kablolu bağlantının karosu. */
 const WIRED_ONLY: RadioInfo = { on: true, disabled: false };
 
@@ -23,7 +30,7 @@ export function RadiosBar() {
       : !wifi.on
         ? t("Wi-Fi kapalı")
         : radios.ssid
-          ? `Wi-Fi: ${radios.ssid}`
+          ? `Wi-Fi: ${radios.ssid}${radios.actionRequired ? `\n${t("Ek bir eylem gerekiyor")}` : ""}`
           : t("Wi-Fi açık, bağlı değil");
   // Kablo takılıyken (internet oradan geliyor) Wi-Fi karosu kablolu bağlantıyı
   // gösterir; sol yarı yine Wi-Fi'yi açıp kapatır, ok yine ağ panelini açar.
@@ -55,7 +62,13 @@ export function RadiosBar() {
             info={wifi}
             name="Wi-Fi"
             state={wifiState}
-            icon={<WifiIcon bars={radios.ssid ? (radios.signal ?? 5) : 0} off={!wifi.on} />}
+            icon={
+              <WifiIcon
+                bars={radios.ssid ? (radios.signal ?? 5) : 0}
+                off={!wifi.on}
+                disconnected={!radios.ssid}
+              />
+            }
           />
         )
       )}

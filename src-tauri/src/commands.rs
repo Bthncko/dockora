@@ -43,6 +43,8 @@ pub fn open_system_settings(page: String) -> CmdResult {
         "power" => "ms-settings:powersleep",
         "nightlight" => "ms-settings:nightlight",
         // Dış bağlantılar da yalnızca bilinen adreslerle (frontend keyfi URL açtıramaz).
+        // Windows'un kendi açtığı adres: giriş isteyen ağ bunu kendi sayfasına yönlendirir.
+        "wifi-sign-in" => "http://www.msftconnecttest.com/redirect",
         "spotify-dashboard" => "https://developer.spotify.com/dashboard",
         _ => return Err(format!("bilinmeyen sayfa: {page}")),
     };
@@ -754,6 +756,13 @@ pub fn notify_test(app: AppHandle, silent: bool) {
 pub fn notify_layout(app: AppHandle, width: f64, height: f64) -> CmdResult {
     crate::win::notify::layout(&app, width, height)?;
     Ok(())
+}
+
+/// İmleç bildirim kartları penceresinin üstünde mi (sayfanın "üstünde" bilgisi
+/// takılı kalabiliyor: pencere odak almadığından ayrılma olayı bazen gelmez).
+#[tauri::command]
+pub fn notify_hovered(app: AppHandle) -> bool {
+    crate::win::notify::cursor_inside(&app)
 }
 
 /// Bildirim kartına tıklandı: gönderen uygulamayı öne getir / aç.

@@ -24,7 +24,8 @@ use tauri::AppHandle;
 use windows::Devices::Radios::{Radio, RadioAccessStatus, RadioKind, RadioState};
 use windows::Foundation::TypedEventHandler;
 use windows::Networking::Connectivity::{
-    ConnectionProfile, NetworkInformation, NetworkStatusChangedEventHandler,
+    ConnectionProfile, NetworkConnectivityLevel, NetworkInformation,
+    NetworkStatusChangedEventHandler,
 };
 use windows::core::IInspectable;
 
@@ -53,6 +54,8 @@ pub struct RadiosState {
     pub signal: Option<u8>,
     /// İnternet kablodan (Ethernet) geliyor.
     pub ethernet: bool,
+    /// Wi-Fi bağlı ama internet için ek adım gerekiyor (tarayıcıdan giriş sayfası).
+    pub action_required: bool,
 }
 
 pub struct SetRadio {
@@ -163,8 +166,32 @@ fn info(radios: &[Radio], kind: RadioKind) -> Option<RadioInfo> {
     })
 }
 
+/// Kullanılan bağlantı. İnternet profili yoksa (giriş bekleyen ya da internetsiz
+/// ağ) bağlı Wi-Fi profili: ağ yine "bağlı" görünsün.
+pub fn current_profile() -> Option<ConnectionProfile> {
+    NetworkInformation::GetInternetConnectionProfile()
+        .ok()
+        .or_else(|| {
+            NetworkInformation::GetConnectionProfiles()
+                .ok()?
+                .into_iter()
+                .find(|p| {
+                    p.IsWlanConnectionProfile().unwrap_or(false)
+                        && p.GetNetworkConnectivityLevel()
+                            .is_ok_and(|l| l != NetworkConnectivityLevel::None)
+                })
+        })
+}
+
+/// Windows giriş sayfalı (captive portal) ağı "kısıtlı internet" diye bildirir.
+fn needs_action(profile: &ConnectionProfile) -> bool {
+    profile.IsWlanConnectionProfile().unwrap_or(false)
+        && profile.GetNetworkConnectivityLevel().ok()
+            == Some(NetworkConnectivityLevel::ConstrainedInternetAccess)
+}
+
 fn read_state(radios: &[Radio]) -> RadiosState {
-    let profile = NetworkInformation::GetInternetConnectionProfile().ok();
+    let profile = current_profile();
     let (ssid, signal) = profile.as_ref().map_or((None, None), wifi_connection);
     RadiosState {
         wifi: info(radios, RadioKind::WiFi),
@@ -172,6 +199,7 @@ fn read_state(radios: &[Radio]) -> RadiosState {
         ssid,
         signal,
         ethernet: profile.as_ref().is_some_and(is_ethernet),
+        action_required: profile.as_ref().is_some_and(needs_action),
     }
 }
 
