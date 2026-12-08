@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { commands, events, report, type TrayIcon } from "../../lib/ipc";
 import { useService } from "../../lib/useService";
 import { LinkButton, PanelHeader } from "../ui/panel";
@@ -15,6 +15,10 @@ export function TrayPopup() {
   const tray = useService(commands.getTray, events.tray);
   const close = usePopupClose();
   const [hover, setHover] = useState<TrayIcon | null>(null);
+
+  useEffect(() => {
+    commands.refreshTray().catch(report("refresh_tray"));
+  }, []);
 
   const windowsTray = () => {
     close();

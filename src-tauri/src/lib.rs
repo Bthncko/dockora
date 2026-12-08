@@ -147,6 +147,7 @@ pub fn run() {
             commands::set_refresh_rate,
             commands::set_power_timeout,
             commands::get_tray,
+            commands::refresh_tray,
             commands::tray_click,
             commands::timer_get,
             commands::timer_control,

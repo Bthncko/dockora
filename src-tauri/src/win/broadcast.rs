@@ -48,7 +48,7 @@ pub fn send(msg: u32, wp: WPARAM, lp: LPARAM, skip: Skip) {
     }
 }
 
-fn top_level() -> Vec<HWND> {
+pub(super) fn top_level() -> Vec<HWND> {
     unsafe extern "system" fn collect(hwnd: HWND, lp: LPARAM) -> BOOL {
         // SAFETY: lp, `top_level`'deki Vec'e işaret ediyor; EnumWindows dönene kadar geçerli.
         unsafe { (*(lp.0 as *mut Vec<HWND>)).push(hwnd) };

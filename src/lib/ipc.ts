@@ -610,6 +610,8 @@ export const commands = {
   setPowerTimeout: (kind: "screen" | "sleep", seconds: number) =>
     invoke<void>("set_power_timeout", { kind, seconds }),
   getTray: () => invoke<TrayState>("get_tray"),
+  /** Eksik simgeleri Windows'tan tamamlar; sonuç `events.tray` ile gelir. */
+  refreshTray: () => invoke<void>("refresh_tray"),
   timerGet: () => invoke<TimerState>("timer_get"),
   timerControl: (action: "start" | "pause" | "resume" | "reset", seconds?: number) =>
     invoke<void>("timer_control", { action, seconds }),

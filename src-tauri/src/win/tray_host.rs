@@ -15,6 +15,7 @@
 //! Yapılar belgelenmemiş (64 bit Windows'ta da tutamaçlar 32 bit); düzen
 //! ManagedShell'deki tanımlarla aynı.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -56,6 +57,11 @@ const FORWARD_POST: u32 = WM_USER + 372;
 
 const TIMER_WATCH: usize = 1;
 const TIMER_REBROADCAST: usize = 2;
+const TIMER_PROBE: usize = 3;
+/// Yayından sonra uygulamaların simgelerini eklemesi için beklenen süre.
+const PROBE_MS: u32 = 4000;
+/// Çift tıkın ikinci tıkı (Windows üzerinden tıklanan simgede) yok sayılır.
+const DOUBLE_CLICK: Duration = Duration::from_millis(500);
 const WATCH_MS: u32 = 250;
 const STARTUP_RESYNC_MS: u32 = 3000;
 /// Explorer öne geçtiğinde (ama yeniden başlamadan) simgeleri yeniden isteme
@@ -120,15 +126,27 @@ struct Entry {
     hidden: bool,
     /// Son tıklamadaki imleç çevresi: uygulama penceresini buraya göre açar.
     rect: Option<RECT>,
+    /// Uygulamadan gelmedi, Windows'ta bulundu (`tray_probe`).
+    probed: bool,
+    clicked_at: Option<Instant>,
 }
 
 impl Entry {
     fn id(&self) -> String {
+        if self.guid != GUID::zeroed() {
+            return format!("{:?}", self.guid);
+        }
         format!("{}-{}", self.hwnd, self.uid)
     }
 
+    /// GUID'li simgenin kimliği GUID'idir: aynı pencerenin uID'si 0 olan iki GUID'li
+    /// simgesi ayrı simgelerdir.
     fn matches(&self, hwnd: u32, uid: u32, guid: &GUID) -> bool {
-        (self.hwnd == hwnd && self.uid == uid) || (*guid != GUID::zeroed() && self.guid == *guid)
+        let zero = GUID::zeroed();
+        if *guid != zero && self.guid != zero {
+            return self.guid == *guid;
+        }
+        hwnd != 0 && self.hwnd == hwnd && self.uid == uid
     }
 }
 
@@ -160,6 +178,8 @@ struct Host {
 static HOST: Mutex<Option<Host>> = Mutex::new(None);
 static APP: OnceLock<AppHandle> = OnceLock::new();
 static TASKBAR_CREATED: OnceLock<u32> = OnceLock::new();
+/// Tarama sürüyor: konum soruları bizden değil Explorer'dan yanıtlanır.
+static PROBING: AtomicBool = AtomicBool::new(false);
 
 fn with<R>(f: impl FnOnce(&mut Host) -> R) -> R {
     let mut guard = HOST.lock().unwrap_or_else(|e| e.into_inner());
@@ -212,6 +232,56 @@ pub fn state() -> TrayState {
             })
             .collect(),
     })
+}
+
+/// Uygulamaların bize eklemediği simgeleri Windows'tan tamamlar (arka planda,
+/// ~0,2 sn). Panel açılınca, açılıştan ve yayından sonra çağrılır.
+pub fn refresh() {
+    if with(|h| h.tray) == 0 || PROBING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let spawned = std::thread::Builder::new()
+        .name("tray-probe".into())
+        .spawn(|| {
+            let found = super::tray_probe::registered();
+            PROBING.store(false, Ordering::SeqCst);
+            if let Some(found) = found
+                && with(|h| merge_probed(&mut h.entries, found))
+                && let Some(app) = APP.get()
+            {
+                let _ = app.emit(TRAY_CHANGED, state());
+            }
+        });
+    if spawned.is_err() {
+        PROBING.store(false, Ordering::SeqCst);
+    }
+}
+
+/// Eksikleri ekler, artık Windows'ta olmayan eklenmişleri siler. `true`: değişti.
+fn merge_probed(entries: &mut Vec<Entry>, found: Vec<super::tray_probe::Found>) -> bool {
+    let before = entries.len();
+    entries.retain(|e| !e.probed || found.iter().any(|f| e.matches(f.hwnd, f.uid, &f.guid)));
+    let mut changed = entries.len() != before;
+    for f in found {
+        if entries.iter().any(|e| e.matches(f.hwnd, f.uid, &f.guid)) {
+            continue;
+        }
+        entries.push(Entry {
+            hwnd: f.hwnd,
+            uid: f.uid,
+            guid: f.guid,
+            callback: 0,
+            version: 0,
+            tip: f.tip,
+            icon: f.icon,
+            hidden: false,
+            rect: None,
+            probed: true,
+            clicked_at: None,
+        });
+        changed = true;
+    }
+    changed
 }
 
 fn run() {
@@ -355,7 +425,8 @@ unsafe extern "system" fn wndproc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                     }
                 }
                 3 => {
-                    if let Some(id) = unsafe { read::<IconIdentifier>(cds) }
+                    if !PROBING.load(Ordering::SeqCst)
+                        && let Some(id) = unsafe { read::<IconIdentifier>(cds) }
                         && let Some(result) = icon_rect(&id)
                     {
                         return result;
@@ -376,6 +447,14 @@ unsafe extern "system" fn wndproc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             with(|host| host.explorer = explorer_tray().map_or(0, |e| e.0 as isize));
             make_topmost(h);
             broadcast();
+            unsafe { SetTimer(Some(h), TIMER_PROBE, PROBE_MS, None) };
+            LRESULT(0)
+        }
+        WM_TIMER if wp.0 == TIMER_PROBE => {
+            unsafe {
+                let _ = KillTimer(Some(h), TIMER_PROBE);
+            }
+            refresh();
             LRESULT(0)
         }
         WM_CLOSE => {
@@ -489,6 +568,8 @@ fn handle(message: u32, nid: &NotifyIconData) -> bool {
                             icon: None,
                             hidden: false,
                             rect: None,
+                            probed: false,
+                            clicked_at: None,
                         });
                         h.entries.len() - 1
                     }
@@ -502,6 +583,7 @@ fn handle(message: u32, nid: &NotifyIconData) -> bool {
                 }
                 if nid.flags & NIF_MESSAGE != 0 {
                     e.callback = nid.callback;
+                    e.probed = false;
                 }
                 if nid.flags & NIF_ICON != 0 {
                     // Çevrilemeyen simge öncekini silmesin.
@@ -593,6 +675,8 @@ fn watch(tray: HWND) {
         if restarted || stale {
             broadcast();
         }
+        // Bu arada Explorer'a eklenmiş simgeler.
+        unsafe { SetTimer(Some(tray), TIMER_PROBE, PROBE_MS, None) };
     }
     let (emit, rect_changed) = with(|h| {
         h.ticks = h.ticks.wrapping_add(1);
@@ -630,8 +714,14 @@ fn watch(tray: HWND) {
     }
 }
 
+pub enum Clicked {
+    Done,
+    /// Geri çağırma iletisi bilinmiyor: bu adla Windows'un tepsisinden tıklanmalı.
+    ViaWindows(String),
+}
+
 /// Panelden tıklama: "left", "double" ya da "right".
-pub fn click(id: &str, button: &str) -> Result<(), String> {
+pub fn click(id: &str, button: &str) -> Result<Clicked, String> {
     let mut cursor = POINT::default();
     unsafe {
         let _ = GetCursorPos(&mut cursor);
@@ -644,17 +734,25 @@ pub fn click(id: &str, button: &str) -> Result<(), String> {
             right: cursor.x + 16,
             bottom: cursor.y + 16,
         });
-        Some((e.hwnd, e.uid, e.callback, e.version))
+        let repeat = e.clicked_at.is_some_and(|t| t.elapsed() < DOUBLE_CLICK);
+        e.clicked_at = Some(Instant::now());
+        let via_windows = (e.callback == 0).then(|| (e.tip.clone(), repeat));
+        Some((e.hwnd, e.uid, e.callback, e.version, via_windows))
     });
-    let Some((owner, uid, callback, version)) = target else {
+    let Some((owner, uid, callback, version, via_windows)) = target else {
         return Err("simge artık yok".into());
     };
+    if let Some((tip, repeat)) = via_windows {
+        // Çift tık panelden iki "left" + "double" olarak gelir: yalnızca ilki geçer.
+        return Ok(if button == "double" || (button == "left" && repeat) {
+            Clicked::Done
+        } else {
+            Clicked::ViaWindows(tip)
+        });
+    }
     let owner = hwnd(wide_handle(owner));
     if !unsafe { IsWindow(Some(owner)) }.as_bool() {
         return Err("uygulama kapanmış".into());
-    }
-    if callback == 0 {
-        return Ok(());
     }
     unsafe {
         let mut pid = 0;
@@ -694,7 +792,7 @@ pub fn click(id: &str, button: &str) -> Result<(), String> {
             }
         }
     }
-    Ok(())
+    Ok(Clicked::Done)
 }
 
 #[cfg(test)]

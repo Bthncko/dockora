@@ -18,6 +18,9 @@
 //! parçacığında çağırır. Ağ adları ve aygıt adları günlüğe yazılmaz.
 
 use std::collections::HashMap;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 
 mod wlan_native;
 
@@ -74,22 +77,92 @@ fn adapter() -> Result<WiFiAdapter, String> {
         .map_err(|_| "Wi-Fi bağdaştırıcısı yok".to_string())
 }
 
-/// Ağları (aynı ad bir kez, en güçlü sinyalle) döndürür. `fresh` false ise
-/// taramadan önce bağdaştırıcının önbellekteki listesi anında döner; true ise
-/// yeni tarama beklenir (en çok 8 sn; zaman aşımında eldeki liste kullanılır).
+/// Son görülen ağlar. Windows'un raporu tek taramanın sonucudur: zayıf ağlar bir
+/// taramada var, ötekinde yok (ölçüm: art arda 11, 13, 10, 8 ağ), taramalar
+/// arasında da rapor yalnızca bağlı ağa iner. Liste bu yüzden birleştirilir.
+struct Seen {
+    net: WifiNetwork,
+    at: Instant,
+    /// Art arda kaç tamamlanmış taramada görünmedi.
+    misses: u8,
+}
+
+static SEEN: Mutex<Option<HashMap<String, Seen>>> = Mutex::new(None);
+/// Bir ağ, bu kadar tamamlanmış taramada üst üste görünmezse düşer.
+const MAX_MISSES: u8 = 4;
+/// Tarama yapılmadan en fazla bu kadar hatırlanır (yer değişmiş olabilir).
+const MAX_AGE: Duration = Duration::from_secs(300);
+/// Bağlanma sürerken tarama yapılmaz (bağlantıyı bozabilir).
+static CONNECTING: AtomicBool = AtomicBool::new(false);
+
+struct Connecting;
+impl Connecting {
+    fn start() -> Self {
+        CONNECTING.store(true, Ordering::SeqCst);
+        Connecting
+    }
+}
+impl Drop for Connecting {
+    fn drop(&mut self) {
+        CONNECTING.store(false, Ordering::SeqCst);
+    }
+}
+
+/// `current`'ı hatırlananlarla birleştirir. `completed`: yeni bir tarama bitti
+/// (yalnızca o zaman görünmeyen ağın eksikliği sayılır).
+fn merge(
+    seen: &mut HashMap<String, Seen>,
+    current: HashMap<String, WifiNetwork>,
+    completed: bool,
+    now: Instant,
+) {
+    if completed {
+        for (ssid, s) in seen.iter_mut() {
+            if !current.contains_key(ssid) {
+                s.misses += 1;
+            }
+        }
+    }
+    for (ssid, net) in current {
+        seen.insert(
+            ssid,
+            Seen {
+                net,
+                at: now,
+                misses: 0,
+            },
+        );
+    }
+    seen.retain(|_, s| s.misses < MAX_MISSES && now.duration_since(s.at) < MAX_AGE);
+}
+
+/// Yeni tarama (en çok 8 sn). `true`: tamamlandı.
+fn run_scan(adapter: &WiFiAdapter) -> bool {
+    let Ok(op) = adapter.ScanAsync() else {
+        return false;
+    };
+    let start = Instant::now();
+    loop {
+        match op.Status() {
+            Ok(s) if s.0 == 0 => {}
+            Ok(s) => return s.0 == 1,
+            Err(_) => return false,
+        }
+        if start.elapsed() > Duration::from_secs(8) {
+            let _ = op.Cancel();
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// Ağları (aynı ad bir kez, en güçlü sinyalle) döndürür; son taramalarda
+/// görülenlerle birleştirilir (`merge`). `fresh` false ise anında döner; true ise
+/// yeni tarama beklenir (zaman aşımında eldeki liste kullanılır).
 pub fn scan(fresh: bool) -> Result<Vec<WifiNetwork>, String> {
     com();
     let adapter = adapter()?;
-    if fresh && let Ok(op) = adapter.ScanAsync() {
-        let start = std::time::Instant::now();
-        while op.Status().is_ok_and(|s| s.0 == 0) {
-            if start.elapsed() > std::time::Duration::from_secs(8) {
-                let _ = op.Cancel();
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(50));
-        }
-    }
+    let completed = fresh && !CONNECTING.load(Ordering::SeqCst) && run_scan(&adapter);
     let report = adapter
         .NetworkReport()
         .and_then(|r| r.AvailableNetworks())
@@ -137,8 +210,8 @@ pub fn scan(fresh: bool) -> Result<Vec<WifiNetwork>, String> {
             bars: net.SignalBars().unwrap_or(0).min(4),
             secured: !open && !enterprise,
             enterprise,
-            saved: saved.contains(&ssid),
-            connected: connected.as_deref() == Some(ssid.as_str()),
+            saved: false,
+            connected: false,
             ssid: ssid.clone(),
         };
         match by_ssid.get(&ssid) {
@@ -148,7 +221,16 @@ pub fn scan(fresh: bool) -> Result<Vec<WifiNetwork>, String> {
             }
         }
     }
-    let mut list: Vec<WifiNetwork> = by_ssid.into_values().collect();
+    let mut list: Vec<WifiNetwork> = {
+        let mut guard = SEEN.lock().unwrap_or_else(|e| e.into_inner());
+        let seen = guard.get_or_insert_default();
+        merge(seen, by_ssid, completed, Instant::now());
+        seen.values().map(|s| s.net.clone()).collect()
+    };
+    for n in &mut list {
+        n.saved = saved.contains(&n.ssid);
+        n.connected = connected.as_deref() == Some(n.ssid.as_str());
+    }
     // Bağlı en üstte, sonra kayıtlılar, sonra sinyale göre.
     list.sort_by(|a, b| {
         b.connected
@@ -178,6 +260,7 @@ pub fn connect_enterprise(
     if username.trim().is_empty() || password.is_empty() {
         return Err("Kullanıcı adı ve parola gerekli".into());
     }
+    let _connecting = Connecting::start();
     let username = username.trim();
     // Önce Native WiFi: Windows'un kayıtlı profilini (öğrenilmiş sertifika güveniyle)
     // korur, PEAP ve TTLS'yi dener. WinRT yalnızca beklenmeyen bir hatada denenir:
@@ -212,6 +295,7 @@ fn connect_with(
     password: Option<&str>,
     auto: bool,
 ) -> Result<(), String> {
+    let _connecting = Connecting::start();
     let status = winrt_connect(ssid, username, password, auto)?;
     status_result(status, password.is_none(), username.is_some())
 }
@@ -252,15 +336,25 @@ fn winrt_connect(
 ) -> Result<WiFiConnectionStatus, String> {
     com();
     let adapter = adapter()?;
-    let report = adapter
-        .NetworkReport()
-        .and_then(|r| r.AvailableNetworks())
-        .map_err(|e| e.message())?;
-    let network = (0..report.Size().unwrap_or(0))
-        .filter_map(|i| report.GetAt(i).ok())
-        .filter(|n| n.Ssid().map(|s| s.to_string()).as_deref() == Ok(ssid))
-        .max_by_key(|n| n.SignalBars().unwrap_or(0))
-        .ok_or("ağ artık görünmüyor")?;
+    let find = || {
+        let report = adapter
+            .NetworkReport()
+            .and_then(|r| r.AvailableNetworks())
+            .ok()?;
+        (0..report.Size().unwrap_or(0))
+            .filter_map(|i| report.GetAt(i).ok())
+            .filter(|n| n.Ssid().map(|s| s.to_string()).as_deref() == Ok(ssid))
+            .max_by_key(|n| n.SignalBars().unwrap_or(0))
+    };
+    // Listede hatırlanan ama son raporda olmayan ağ: bir iki tarama daha.
+    let network = find()
+        .or_else(|| {
+            (0..2).find_map(|_| {
+                run_scan(&adapter);
+                find()
+            })
+        })
+        .ok_or("Ağ artık görünmüyor")?;
     let kind = if auto {
         WiFiReconnectionKind::Automatic
     } else {
@@ -435,5 +529,51 @@ fn bt_le_connect(id: &HSTRING, connect: bool) -> Result<(), String> {
         Ok(())
     } else {
         Err("Bağlanılamadı".into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn nets(names: &[&str]) -> HashMap<String, WifiNetwork> {
+        names
+            .iter()
+            .map(|n| {
+                let net = WifiNetwork {
+                    ssid: n.to_string(),
+                    bars: 2,
+                    secured: true,
+                    enterprise: false,
+                    saved: false,
+                    connected: false,
+                };
+                (n.to_string(), net)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn weak_network_survives_missed_scans() {
+        let (mut seen, now) = (HashMap::new(), Instant::now());
+        merge(&mut seen, nets(&["a", "b"]), true, now);
+        // Taramasız kısa rapor eksiklik sayılmaz.
+        for _ in 0..10 {
+            merge(&mut seen, nets(&["a"]), false, now);
+        }
+        for _ in 1..MAX_MISSES {
+            merge(&mut seen, nets(&["a"]), true, now);
+        }
+        assert!(seen.contains_key("b"));
+        merge(&mut seen, nets(&["a"]), true, now);
+        assert!(!seen.contains_key("b") && seen.contains_key("a"));
+    }
+
+    #[test]
+    fn old_networks_expire() {
+        let (mut seen, now) = (HashMap::new(), Instant::now());
+        merge(&mut seen, nets(&["a"]), true, now);
+        merge(&mut seen, nets(&["b"]), false, now + MAX_AGE);
+        assert!(!seen.contains_key("a") && seen.contains_key("b"));
     }
 }

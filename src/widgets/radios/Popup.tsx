@@ -37,6 +37,17 @@ function useSettings(page: "wifi" | "wifi-sign-in" | "bluetooth") {
 
 // --- Wi-Fi -------------------------------------------------------------------------
 
+/** Panel açıkken bir tarama bittikten bu kadar sonra yenisi başlar. */
+const WIFI_RESCAN_MS = 10_000;
+
+/** Satırlar her taramada yer değiştirmesin: bağlı ağ üstte, bilinenler yerinde, yeniler sonda. */
+function keepOrder(prev: WifiNetwork[] | null, next: WifiNetwork[]): WifiNetwork[] {
+  if (!prev) return next;
+  const rank = new Map(prev.map((n, i) => [n.ssid, i]));
+  const pos = (n: WifiNetwork) => (n.connected ? -1 : (rank.get(n.ssid) ?? prev.length));
+  return [...next].sort((a, b) => pos(a) - pos(b));
+}
+
 /** Son tamamlanan tarama; `key` hangi istek için olduğunu söyler. */
 type Scan = { key: string; list: WifiNetwork[] | null; error: string | null };
 
@@ -55,7 +66,8 @@ function WifiPanel() {
   useEffect(() => {
     if (!on) return;
     let alive = true;
-    // Önce önbellekteki liste anında gösterilir; yeni tarama bitince yerinde güncellenir.
+    let timer = 0;
+    // Önce bilinen liste anında gösterilir; yeni tarama bitince yerinde güncellenir.
     commands
       .wifiScan(false)
       .then(
@@ -63,12 +75,29 @@ function WifiPanel() {
           alive && list.length > 0 && setResult((r) => (r.key === key ? r : { ...r, list })),
       )
       .catch(() => {});
-    commands
-      .wifiScan(true)
-      .then((list) => alive && setResult({ key, list, error: null }))
-      .catch((e) => alive && setResult((r) => ({ key, list: r.list, error: errText(e) })));
+    let first = true;
+    const scanNow = () =>
+      commands
+        .wifiScan(true)
+        .then((list) => {
+          if (!alive) return;
+          // İlk taramada sinyale göre sıralı gelir; sonrakilerde sıra korunur.
+          const sorted = first;
+          first = false;
+          setResult((r) => ({ key, list: sorted ? list : keepOrder(r.list, list), error: null }));
+        })
+        // Eldeki liste dururken geçici tarama hatası listeyi silmesin.
+        .catch((e) => {
+          if (!alive) return;
+          setResult((r) => ({ key, list: r.list, error: r.list ? null : errText(e) }));
+        })
+        .finally(() => {
+          if (alive) timer = window.setTimeout(scanNow, WIFI_RESCAN_MS);
+        });
+    void scanNow();
     return () => {
       alive = false;
+      window.clearTimeout(timer);
     };
   }, [on, key]);
 

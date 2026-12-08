@@ -10,11 +10,17 @@ use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 use tauri::{AppHandle, Manager};
-use windows::Win32::Foundation::RECT;
-use windows::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, GetWindowRect, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos,
+use windows::Win32::Foundation::{HWND, RECT};
+use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
+use windows::Win32::UI::Accessibility::{
+    CUIAutomation, IUIAutomation, IUIAutomationElement, IUIAutomationElement3,
+    IUIAutomationInvokePattern, TreeScope_Descendants, UIA_InvokePatternId,
 };
-use windows::core::w;
+use windows::Win32::UI::WindowsAndMessaging::{
+    FindWindowExW, FindWindowW, GetWindowRect, IsWindowVisible, SWP_NOACTIVATE, SWP_NOSIZE,
+    SWP_NOZORDER, SetWindowPos,
+};
+use windows::core::{Interface, PCWSTR, w};
 
 use super::placement::{self, EDGE, Edge};
 use crate::error::{AppError, AppResult};
@@ -33,16 +39,27 @@ pub struct Anchor {
     width: f64,
 }
 
+fn overflow() -> Option<HWND> {
+    unsafe { FindWindowW(w!("TopLevelWindowForOverflowXamlIsland"), None) }
+        .ok()
+        .filter(|h| !h.is_invalid())
+}
+
+/// Açık taşma penceresi (kapalıyken pencere durur ama görünmezdir).
+fn open_overflow() -> Option<HWND> {
+    overflow().filter(|h| unsafe { IsWindowVisible(*h) }.as_bool())
+}
+
 /// Taşma penceresini aç ve düğmenin üstüne taşı.
 /// Düğme yoksa (popup'taki "Windows tepsisi" bağlantısı) pencere dock'un sağ ucuna gelir.
 pub fn open(app: &AppHandle, anchor: Option<Anchor>) -> AppResult<()> {
-    crate::services::launcher::open_tray()?;
+    // Ok aç / kapa çalışır: zaten açıksa yalnızca yerine taşınır.
+    if open_overflow().is_none() {
+        crate::services::launcher::open_tray()?;
+    }
     let start = Instant::now();
     while start.elapsed() < WAIT {
-        let hwnd = unsafe { FindWindowW(w!("TopLevelWindowForOverflowXamlIsland"), None) };
-        if let Ok(hwnd) = hwnd
-            && !hwnd.is_invalid()
-        {
+        if let Some(hwnd) = open_overflow() {
             std::thread::sleep(SETTLE);
             return place(app, hwnd, anchor);
         }
@@ -53,7 +70,7 @@ pub fn open(app: &AppHandle, anchor: Option<Anchor>) -> AppResult<()> {
 
 fn place(
     app: &AppHandle,
-    overflow: windows::Win32::Foundation::HWND,
+    overflow: HWND,
     anchor: Option<Anchor>,
 ) -> AppResult<()> {
     let dock = app
@@ -98,56 +115,118 @@ fn place(
     Ok(())
 }
 
+/// XAML adasının penceresi. Görev çubuğu / taşma penceresi gizliyken UI Automation
+/// üst pencereden hiçbir öğe vermez (ölçüm: 0), bu alt pencereden hepsini verir.
+const BRIDGE: PCWSTR = w!("Windows.UI.Composition.DesktopWindowContentBridge");
+
+fn automation() -> Option<IUIAutomation> {
+    super::com_mta();
+    unsafe { CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER) }.ok()
+}
+
+/// `parent`'ın XAML adasındaki (yoksa kendisindeki) bütün öğeler.
+fn elements(auto: &IUIAutomation, parent: HWND) -> Vec<IUIAutomationElement> {
+    unsafe {
+        let root = FindWindowExW(Some(parent), None, BRIDGE, None).unwrap_or(parent);
+        let Ok(found) = auto.ElementFromHandle(root).and_then(|r| {
+            let all = auto.CreateTrueCondition()?;
+            r.FindAll(TreeScope_Descendants, &all)
+        }) else {
+            return Vec::new();
+        };
+        (0..found.Length().unwrap_or(0))
+            .filter_map(|i| found.GetElement(i).ok())
+            .collect()
+    }
+}
+
+fn name_of(el: &IUIAutomationElement) -> String {
+    unsafe { el.CurrentName() }
+        .map(|b| b.to_string())
+        .unwrap_or_default()
+}
+
+fn id_of(el: &IUIAutomationElement) -> String {
+    unsafe { el.CurrentAutomationId() }
+        .map(|b| b.to_string())
+        .unwrap_or_default()
+}
+
+fn invoke(el: &IUIAutomationElement) -> bool {
+    unsafe {
+        el.GetCurrentPatternAs::<IUIAutomationInvokePattern>(UIA_InvokePatternId)
+            .and_then(|p| p.Invoke())
+            .is_ok()
+    }
+}
+
 /// Windows 11 görev çubuğundaki "Gizli simgeleri göster" okunu UI Automation ile
 /// tetikler (çubuk gizli olsa da çalışır; tuş göndermez, Başlat'ı açmaz).
 /// `true`: ok bulundu ve tetiklendi.
 pub fn invoke_chevron() -> bool {
-    use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
-    use windows::Win32::UI::Accessibility::{
-        CUIAutomation, IUIAutomation, IUIAutomationInvokePattern, TreeScope_Descendants,
-        UIA_InvokePatternId,
-    };
-
-    let Some(taskbar) = super::tray_host::explorer_tray() else {
+    let (Some(taskbar), Some(auto)) = (super::tray_host::explorer_tray(), automation()) else {
         return false;
     };
-    unsafe {
-        super::com_mta();
-        let Ok(auto) =
-            CoCreateInstance::<_, IUIAutomation>(&CUIAutomation, None, CLSCTX_INPROC_SERVER)
-        else {
-            return false;
-        };
-        let Ok(root) = auto.ElementFromHandle(taskbar) else {
-            return false;
-        };
-        let Ok(all) = auto.CreateTrueCondition() else {
-            return false;
-        };
-        let Ok(found) = root.FindAll(TreeScope_Descendants, &all) else {
-            return false;
-        };
-        for i in 0..found.Length().unwrap_or(0) {
-            let Ok(el) = found.GetElement(i) else {
-                continue;
-            };
-            let id = el
-                .CurrentAutomationId()
-                .map(|b| b.to_string())
-                .unwrap_or_default();
-            let name = el.CurrentName().map(|b| b.to_string()).unwrap_or_default();
-            if !is_chevron(&id, &name) {
-                continue;
-            }
-            if let Ok(p) = el.GetCurrentPattern(UIA_InvokePatternId)
-                && let Ok(invoke) = windows::core::Interface::cast::<IUIAutomationInvokePattern>(&p)
-                && invoke.Invoke().is_ok()
-            {
-                return true;
-            }
-        }
+    let all = elements(&auto, taskbar);
+    if all
+        .iter()
+        .any(|el| is_chevron(&id_of(el), &name_of(el)) && invoke(el))
+    {
+        return true;
     }
-    false
+    // Başka dilde ad tanınmaz: ok, uygulama simgesi olmayan tek "NormalButton".
+    all.iter().any(|el| {
+        let class = unsafe { el.CurrentClassName() }
+            .map(|b| b.to_string())
+            .unwrap_or_default();
+        class == "SystemTray.NormalButton" && id_of(el) == "SystemTrayIcon" && invoke(el)
+    })
+}
+
+/// Windows'un tepsisindeki (kapalı olsa da) `tip` adlı simgeye tıklar: geri çağırma
+/// iletisini bilmediğimiz simgeler için (`tray_probe`). `false`: bulunamadı.
+pub fn click_icon(tip: &str, right: bool) -> bool {
+    let Some(auto) = automation() else {
+        return false;
+    };
+    let icons: Vec<_> = [overflow(), super::tray_host::explorer_tray()]
+        .into_iter()
+        .flatten()
+        .flat_map(|h| elements(&auto, h))
+        .filter(|el| id_of(el) == "NotifyItemIcon")
+        .collect();
+    let names: Vec<String> = icons.iter().map(name_of).collect();
+    let Some(i) = best_match(&names, tip) else {
+        return false;
+    };
+    if right {
+        icons[i]
+            .cast::<IUIAutomationElement3>()
+            .and_then(|e| unsafe { e.ShowContextMenu() })
+            .is_ok()
+    } else {
+        invoke(&icons[i])
+    }
+}
+
+/// Önce aynı ad, sonra biri ötekinin başı (ipucu sonradan uzayabilir).
+fn best_match(names: &[String], tip: &str) -> Option<usize> {
+    let norm = |s: &str| {
+        s.split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .to_lowercase()
+    };
+    let tip = norm(tip);
+    if tip.is_empty() {
+        return None;
+    }
+    let names: Vec<String> = names.iter().map(|n| norm(n)).collect();
+    names.iter().position(|n| *n == tip).or_else(|| {
+        names
+            .iter()
+            .position(|n| !n.is_empty() && (n.starts_with(&tip) || tip.starts_with(n.as_str())))
+    })
 }
 
 /// Win11: AutomationId "NotificationChevron"; ad yerelleşir ("Show hidden icons" /
@@ -162,7 +241,7 @@ fn is_chevron(id: &str, name: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::is_chevron;
+    use super::{best_match, is_chevron};
 
     #[test]
     fn finds_chevron() {
@@ -170,5 +249,13 @@ mod tests {
         assert!(is_chevron("", "Show Hidden Icons"));
         assert!(is_chevron("", "Gizli simgeleri göster"));
         assert!(!is_chevron("SystemTrayIcon", "Volume"));
+    }
+    #[test]
+    fn matches_tray_names() {
+        let names = ["Spotify Free".into(), "Java Update 0%".into(), "Spotify".into()];
+        assert_eq!(best_match(&names, "Spotify"), Some(2));
+        assert_eq!(best_match(&names, "Java Update\r\n0% Complete"), Some(1));
+        assert_eq!(best_match(&names, "Steam"), None);
+        assert_eq!(best_match(&names, ""), None);
     }
 }

@@ -851,11 +851,24 @@ pub fn get_tray() -> crate::win::tray_host::TrayState {
     crate::win::tray_host::state()
 }
 
+/// Panel açıldı: uygulamaların bize eklemediği simgeler Windows'tan tamamlanır;
+/// değişirse `tray://changed` gelir.
+#[tauri::command]
+pub fn refresh_tray() {
+    crate::win::tray_host::refresh();
+}
+
 /// `button`: "left", "double" ya da "right".
 #[tauri::command]
-pub fn tray_click(id: String, button: String) -> CmdResult {
-    crate::win::tray_host::click(&id, &button)?;
-    Ok(())
+pub async fn tray_click(app: AppHandle, id: String, button: String) -> CmdResult {
+    use crate::win::{tray, tray_host};
+    blocking_str(move || match tray_host::click(&id, &button)? {
+        tray_host::Clicked::Done => Ok(()),
+        // Windows'un tepsisi bu oturumda hiç açılmadıysa öğe yok: tepsi açılır.
+        tray_host::Clicked::ViaWindows(tip) if tray::click_icon(&tip, button == "right") => Ok(()),
+        tray_host::Clicked::ViaWindows(_) => tray::open(&app, None).map_err(Into::into),
+    })
+    .await
 }
 
 #[tauri::command]

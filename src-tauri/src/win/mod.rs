@@ -14,6 +14,7 @@ pub mod window_fx;
 pub mod taskbar;
 pub mod tray;
 pub mod tray_host;
+mod tray_probe;
 pub mod window_style;
 
 use windows::Win32::Foundation::HWND;
