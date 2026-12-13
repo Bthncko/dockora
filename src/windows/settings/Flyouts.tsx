@@ -273,6 +273,7 @@ export function Flyouts({ config }: { config: Config }) {
             label={t("Animasyon eğrisi")}
             value={f.easing}
             options={[
+              { value: "spring", label: t("Yaylı") },
               { value: "linear", label: t("Doğrusal") },
               { value: "sine", label: t("Sinüs") },
               { value: "quad", label: t("Karesel") },

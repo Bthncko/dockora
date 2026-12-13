@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import styles from "./Flyout.module.css";
 
 type Props = {
@@ -11,10 +11,16 @@ type Props = {
   readOnly?: boolean;
   label: string;
   thin?: boolean;
+  /**
+   * Kalın çubuğun içindeki simge ve yazı (Denetim Merkezi tarzı). İki kez çizilir:
+   * boş kısmın üstünde açık, dolu kısmın üstünde koyu; dolgu ilerledikçe renk
+   * tam kenarda döner.
+   */
+  children?: ReactNode;
 };
 
 /** Sürüklenebilir çubuk (işaretçi yakalamalı); sürerken kendi değerini gösterir. */
-export function Slider({ value, onChange, onCommit, readOnly, label, thin }: Props) {
+export function Slider({ value, onChange, onCommit, readOnly, label, thin, children }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<number | null>(null);
   const shown = Math.min(1, Math.max(0, drag ?? value));
@@ -44,6 +50,7 @@ export function Slider({ value, onChange, onCommit, readOnly, label, thin }: Pro
       ref={ref}
       className={styles.slider}
       data-thin={thin || undefined}
+      data-fat={children ? "" : undefined}
       data-readonly={readOnly || undefined}
       data-drag={drag !== null || undefined}
       role="slider"
@@ -78,7 +85,14 @@ export function Slider({ value, onChange, onCommit, readOnly, label, thin }: Pro
       <div className={styles.track}>
         <div className={styles.fill} />
       </div>
-      {!readOnly && <div className={styles.knob} />}
+      {children && (
+        <>
+          <div className={styles.inner}>{children}</div>
+          <div className={styles.inner} data-filled aria-hidden>
+            {children}
+          </div>
+        </>
+      )}
     </div>
   );
 }

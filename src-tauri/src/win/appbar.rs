@@ -23,12 +23,12 @@ use windows::Win32::UI::Shell::{
     SHQueryUserNotificationState, SetWindowSubclass,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    GWL_EXSTYLE, GetClassNameW, GetForegroundWindow, GetWindowLongW, GetWindowRect,
+    GWL_EXSTYLE, GWL_STYLE, GetClassNameW, GetForegroundWindow, GetWindowLongW, GetWindowRect,
     GetWindowThreadProcessId, HWND_TOPMOST, PostMessageW, RegisterWindowMessageW, SPI_GETWORKAREA,
     SPI_SETWORKAREA, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
     SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetWindowPos, ShowWindow, SystemParametersInfoW,
     WM_ACTIVATE, WM_APP, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_SETTINGCHANGE, WM_WINDOWPOSCHANGED,
-    WS_EX_TOPMOST,
+    WS_CAPTION, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_MAXIMIZE,
 };
 use windows::core::w;
 
@@ -40,12 +40,17 @@ use crate::error::{AppError, AppResult};
 const CALLBACK_MSG: u32 = WM_APP + 1;
 /// Yeniden yerleşimi mesaj kuyruğuna erteler (iç içe çağrıları önler).
 const DEFERRED_REPOSITION: u32 = WM_APP + 2;
+/// Explorer yeniden başladıysa kaydı yenile (`tick`).
+const REREGISTER: u32 = WM_APP + 3;
 const SUBCLASS_ID: usize = 0xAB01;
 
 pub const FULLSCREEN_CHANGED: &str = "fullscreen://changed";
 
 static REGISTERED: AtomicBool = AtomicBool::new(false);
 static DOCK_HWND: AtomicIsize = AtomicIsize::new(0);
+/// Kaydın yapıldığı Explorer'ın çubuk penceresi: değiştiyse Explorer yeniden
+/// başlamış, kayıt kaybolmuştur.
+static REGISTERED_WITH: AtomicIsize = AtomicIsize::new(0);
 static APP: OnceLock<AppHandle> = OnceLock::new();
 /// Explorer yeniden başlayınca yayınlanan mesaj.
 static TASKBAR_CREATED: OnceLock<u32> = OnceLock::new();
@@ -71,12 +76,7 @@ fn check_fullscreen_at_start(hwnd: HWND) {
     std::thread::spawn(move || {
         // Dock önce yerleşip görünsün; sonra gerekiyorsa normal yoldan çekilir.
         std::thread::sleep(std::time::Duration::from_millis(1500));
-        let state = unsafe { SHQueryUserNotificationState() };
-        let busy = matches!(
-            state,
-            Ok(QUNS_BUSY | QUNS_RUNNING_D3D_FULL_SCREEN | QUNS_PRESENTATION_MODE)
-        );
-        if busy && foreground_is_fullscreen() {
+        if shell_busy() && foreground_is_fullscreen() {
             if cfg!(debug_assertions) {
                 eprintln!(
                     "[appbar] açılışta tam ekran uygulama var ({}): dock çekiliyor",
@@ -100,11 +100,65 @@ fn data(hwnd: HWND) -> APPBARDATA {
 fn new_appbar(hwnd: HWND) -> AppResult<()> {
     let mut abd = data(hwnd);
     abd.uCallbackMessage = CALLBACK_MSG;
+    let tray = explorer_id();
     if unsafe { SHAppBarMessage(ABM_NEW, &mut abd) } == 0 {
         return Err(AppError::Win32("ABM_NEW reddedildi".into()));
     }
+    REGISTERED_WITH.store(tray, Ordering::SeqCst);
     REGISTERED.store(true, Ordering::SeqCst);
     Ok(())
+}
+
+/// Explorer'ın çubuk penceresi (0: Explorer yok).
+fn explorer_id() -> isize {
+    super::tray_host::explorer_tray().map_or(0, hwnd_to_id)
+}
+
+/// Explorer, kaydolduğumuzdan beri yeniden başlamış mı.
+fn registration_lost() -> bool {
+    let tray = explorer_id();
+    REGISTERED.load(Ordering::SeqCst) && tray != 0 && tray != REGISTERED_WITH.load(Ordering::SeqCst)
+}
+
+/// Explorer yeniden başladı: kayıt kayboldu, baştan kaydol. Olmazsa (Explorer
+/// henüz hazır değil) `tick` yeniden dener. Pencerenin iş parçacığında çağrılır.
+fn reregister(hwnd: HWND) {
+    if !registration_lost() {
+        return;
+    }
+    // Önceki deneme yanıtsız kalıp yine de kaydolduysa ABM_NEW hep 0 döner.
+    let mut abd = data(hwnd);
+    unsafe { SHAppBarMessage(ABM_REMOVE, &mut abd) };
+    if let Err(e) = new_appbar(hwnd) {
+        eprintln!("AppBar yeniden kaydı başarısız: {e}");
+        return;
+    }
+    // Eski Explorer'ın son sözü geçersiz.
+    SHELL_FULLSCREEN.store(false, Ordering::SeqCst);
+    post_reposition(hwnd);
+    taskbar::on_explorer_restart();
+}
+
+/// 2 sn'de bir (görev çubuğu bekçisi): kaçan kabuk bildirimlerine karşı.
+/// Uykudan uyanırken Explorer yeniden başlayınca kayıt sessizce kaybolmuş, dock
+/// RDR2'nin üstünde kalmıştı (2026-12-11).
+pub fn tick() {
+    if !REGISTERED.load(Ordering::SeqCst) {
+        return;
+    }
+    let hwnd = id_to_hwnd(DOCK_HWND.load(Ordering::SeqCst));
+    if registration_lost() {
+        unsafe {
+            let _ = PostMessageW(Some(hwnd), REREGISTER, WPARAM(0), LPARAM(0));
+        }
+    }
+    if HIDDEN.load(Ordering::SeqCst) {
+        if !unsafe { GetForegroundWindow() }.is_invalid() && !foreground_is_fullscreen() {
+            exit_fullscreen(hwnd);
+        }
+    } else if unannounced_fullscreen(hwnd) {
+        enter_fullscreen(hwnd);
+    }
 }
 
 /// Kabuk `ABM_SETPOS` sonrası çalışma alanını her zaman yeniden hesaplamıyor
@@ -264,6 +318,42 @@ fn foreground_is_fullscreen() -> bool {
     }
 }
 
+/// Kabuğa göre tam ekran bir uygulama önde.
+fn shell_busy() -> bool {
+    matches!(
+        unsafe { SHQueryUserNotificationState() },
+        Ok(QUNS_BUSY | QUNS_RUNNING_D3D_FULL_SCREEN | QUNS_PRESENTATION_MODE)
+    )
+}
+
+/// Kabuk bildirmeden tam ekran: ön plandaki çerçevesiz pencere dock'un
+/// monitörünü kaplıyor. Büyütülmüş sıradan pencereler, kabuğun kendi katmanları
+/// (Başlat, Alt+Tab, ekran alıntısı) sayılmaz.
+fn unannounced_fullscreen(dock: HWND) -> bool {
+    if !foreground_is_fullscreen() {
+        return false;
+    }
+    unsafe {
+        let fg = GetForegroundWindow();
+        let style = GetWindowLongW(fg, GWL_STYLE) as u32;
+        let ex = GetWindowLongW(fg, GWL_EXSTYLE) as u32;
+        style & WS_CAPTION.0 != WS_CAPTION.0
+            && style & WS_MAXIMIZE.0 == 0
+            && ex & (WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0) == 0
+            && !matches!(
+                super::class_name(fg).as_str(),
+                "Windows.UI.Core.CoreWindow"
+                    | "XamlExplorerHostIslandWindow"
+                    | "MultitaskingViewFrame"
+                    | "ForegroundStaging"
+                    | "SnipOverlayRootWindow"
+            )
+            && MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST)
+                == MonitorFromWindow(dock, MONITOR_DEFAULTTONEAREST)
+            && shell_busy()
+    }
+}
+
 /// Tam ekrana girerken çubuğun aşağı kayma animasyonu (DockWindow.module.css).
 const FULLSCREEN_SLIDE: std::time::Duration = std::time::Duration::from_millis(200);
 /// Her tam ekran bildiriminde artar: gecikmeli "arkaya al" eskidiyse uygulanmaz.
@@ -302,7 +392,7 @@ fn on_fullscreen(hwnd: HWND, opening: bool) {
 /// arkada kalıp tamamen kayboluyordu. Kabuk tam ekran derken ön plana bakılır:
 /// ön plan monitörü kaplamıyorsa dock geri gelir, oyuna dönülünce yine çekilir.
 pub fn on_foreground_changed() {
-    if !REGISTERED.load(Ordering::SeqCst) || !SHELL_FULLSCREEN.load(Ordering::SeqCst) {
+    if !REGISTERED.load(Ordering::SeqCst) {
         return;
     }
     let hwnd = id_to_hwnd(DOCK_HWND.load(Ordering::SeqCst));
@@ -316,8 +406,10 @@ pub fn on_foreground_changed() {
             }
             exit_fullscreen(hwnd);
         }
-    } else {
+    } else if SHELL_FULLSCREEN.load(Ordering::SeqCst) {
         enter_when_ready(hwnd);
+    } else if unannounced_fullscreen(hwnd) {
+        enter_fullscreen(hwnd);
     }
 }
 
@@ -478,17 +570,15 @@ unsafe extern "system" fn subclass_proc(
         WM_DISPLAYCHANGE | WM_DPICHANGED => post_reposition(hwnd),
         // Kendi tepsimizin yayını (`tray_host`) Explorer'ın yeniden başlaması değil.
         m if Some(&m) == TASKBAR_CREATED.get() && !super::tray_host::own_broadcast() => {
-            // Explorer yeniden başladı: kayıt kayboldu, baştan kaydol.
-            let was = REGISTERED.swap(false, Ordering::SeqCst);
-            if let Err(e) = new_appbar(hwnd) {
-                // Kayıt aslında sürüyorsa (ABM_NEW "zaten kayıtlı" der) durum korunur:
-                // yoksa çıkışta ABM_REMOVE atlanır, ayrılan şerit kalırdı.
-                REGISTERED.store(was, Ordering::SeqCst);
-                eprintln!("AppBar yeniden kaydı başarısız: {e}");
+            if registration_lost() {
+                reregister(hwnd);
+            } else {
+                // Yayını başka bir uygulama yaptı: kayıt duruyor.
+                post_reposition(hwnd);
+                taskbar::on_explorer_restart();
             }
-            post_reposition(hwnd);
-            taskbar::on_explorer_restart();
         }
+        REREGISTER => reregister(hwnd),
         _ => {}
     }
     unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) }

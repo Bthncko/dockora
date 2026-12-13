@@ -1,3 +1,10 @@
+/* Çubuk dolgusu tuşa basınca akarak ilerler: kayıtlı özellik geçişle değişir. */
+@property --v {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
 /* Pencere = çerçeve: kartın her yanında 24 px gölge / kayma payı (FlyoutWindow → PAD). */
 .frame {
   box-sizing: border-box;
@@ -7,36 +14,54 @@
 
 .frame[data-leaving] {
   pointer-events: none;
-  animation: exit var(--fly-exit) var(--fly-ease) forwards;
+  animation: exit var(--fly-exit) var(--fly-ease-exit) forwards;
 }
 
 @keyframes enter {
   from {
     opacity: 0;
-    transform: translateY(var(--slide-y)) scale(0.96);
+    transform: translateY(var(--slide-y)) scale(0.92);
   }
 }
 
 @keyframes exit {
   to {
     opacity: 0;
-    transform: translateY(var(--slide-y)) scale(0.96);
+    transform: translateY(var(--slide-y)) scale(0.92);
   }
 }
 
-/* Dock'un camıyla aynı yüzey (bildirim kartı gibi); cam kapalıysa opak. */
+/* Yüzen cam: arkadaki ekranın bulanık hâli, üstte ışık alan kenar. Görüntü yoksa
+   (oyun, okunamadı) daha koyu örtü; cam kapalıysa opak. Köşeler iç öğelerle eş
+   merkezli: dış yarıçap = iç yarıçap + pay. */
 .card {
+  --fill: #fff;
   position: relative;
-  border-radius: 18px;
+  border-radius: 26px;
   overflow: hidden;
   background: var(--surface-bg);
   box-shadow:
-    var(--surface-edge),
-    0 10px 28px rgba(0, 0, 0, 0.32),
-    0 2px 6px rgba(0, 0, 0, 0.24);
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.11),
+    0 8px 24px rgba(0, 0, 0, 0.3),
+    0 1px 4px rgba(0, 0, 0, 0.22);
   color: var(--text);
   cursor: default;
   user-select: none;
+}
+
+.card[data-frosted] {
+  background:
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.02) 90px),
+    linear-gradient(
+      rgb(var(--glass-tint) / var(--panel-alpha)),
+      rgb(var(--glass-tint) / var(--panel-alpha))
+    ),
+    var(--card-image) center / 100% 100% no-repeat;
+}
+
+.card[data-kind="lockKey"] {
+  border-radius: 999px;
 }
 
 .card[data-solid] {
@@ -54,8 +79,9 @@
 }
 
 .kicker {
-  font-size: var(--fs-xs);
-  color: var(--text-3);
+  font-size: 11px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.55);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -63,8 +89,8 @@
 
 .title {
   font-size: var(--fs-lg);
-  font-weight: 650;
-  letter-spacing: var(--tracking-tight);
+  font-weight: 600;
+  letter-spacing: -0.015em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -80,9 +106,9 @@
 
 .art {
   flex: none;
-  border-radius: 10px;
+  border-radius: 12px;
   object-fit: cover;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 
 .art[data-fallback] {
@@ -173,52 +199,78 @@ button.iconBtn:hover {
   width: 100%;
   height: 6px;
   border-radius: var(--r-pill);
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.18);
   overflow: hidden;
+  transition: height var(--t-med) var(--ease-out);
 }
 
 .slider[data-thin] .track {
-  height: 4px;
+  height: 5px;
+}
+
+/* Topuz yok: üstüne gelince / tutunca çubuk kalınlaşır. */
+.slider:not([data-fat], [data-readonly]):hover .track,
+.slider:not([data-fat])[data-drag] .track,
+.slider:not([data-fat]):focus-visible .track {
+  height: 9px;
 }
 
 .fill {
   width: 100%;
   height: 100%;
-  border-radius: inherit;
-  background: var(--accent);
+  background: var(--fill);
   transform-origin: left center;
   transform: scaleX(var(--v));
 }
 
-.knob {
+/* Denetim Merkezi tarzı kalın çubuk: simge ve değer içinde. */
+.slider[data-fat] {
+  flex: 1;
+  height: 46px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.13);
+  transition: --v 180ms var(--ease-out);
+}
+
+/* Sürüklerken imlece yapışık. */
+.slider[data-drag] {
+  transition: none;
+}
+
+.slider[data-fat] .track {
   position: absolute;
-  top: 50%;
-  left: calc(var(--v) * (100% - 14px));
-  width: 14px;
-  height: 14px;
-  margin-top: -7px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
-  opacity: 0;
-  scale: 0.7;
-  transition:
-    opacity var(--t-fast) ease,
-    scale var(--t-fast) var(--ease-out);
+  inset: 0;
+  height: auto;
+  border-radius: 0;
+  background: none;
 }
 
-.slider:hover .knob,
-.slider[data-drag] .knob,
-.slider:focus-visible .knob {
-  opacity: 1;
-  scale: 1;
+.slider[data-fat]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
-.slider[data-thin] .knob {
-  width: 12px;
-  height: 12px;
-  margin-top: -6px;
-  left: calc(var(--v) * (100% - 12px));
+.inner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px 0 12px;
+  color: rgba(255, 255, 255, 0.92);
+  pointer-events: none;
+}
+
+.inner[data-filled] {
+  color: #1c1c1e;
+  clip-path: inset(0 calc((1 - var(--v)) * 100%) 0 0);
+}
+
+.levelText {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 /* --- ses / parlaklık --------------------------------------------------------- */
@@ -229,30 +281,42 @@ button.iconBtn:hover {
   gap: 8px;
 }
 
-.volCard {
-  padding: 14px 16px 12px;
+.levelCard {
+  padding: 10px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
 }
 
-.brightnessCard,
-.card[data-kind="brightness"] > .volRow {
-  padding: 16px;
+.levelCard > .slider {
+  flex: none;
+}
+
+.levelRow {
+  position: relative;
+  display: flex;
+}
+
+.muteHit {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 44px;
+  border-radius: 16px;
 }
 
 .subRow {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding-left: 38px;
+  min-height: 24px;
+  padding: 6px 2px 0 6px;
 }
 
 .device {
   flex: 1;
   min-width: 0;
-  font-size: var(--fs-xs);
-  color: var(--text-3);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--text-2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -261,16 +325,17 @@ button.iconBtn:hover {
 .chev {
   flex: none;
   width: 24px;
-  height: 20px;
+  height: 24px;
   display: grid;
   place-items: center;
-  border-radius: 6px;
+  border-radius: 50%;
   color: var(--text-2);
+  rotate: 90deg;
   transition: rotate var(--t-med) var(--ease-out);
 }
 
 .chev[data-open] {
-  rotate: 180deg;
+  rotate: -90deg;
 }
 
 .chev:hover {
@@ -279,19 +344,18 @@ button.iconBtn:hover {
 }
 
 .mixer {
-  margin-top: 6px;
-  padding-top: 8px;
-  border-top: 1px solid var(--hairline);
+  margin-top: 4px;
+  padding: 2px 4px 2px 6px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   max-height: 220px;
   overflow-y: auto;
 }
 
 .session {
   display: grid;
-  grid-template-columns: 18px 84px 1fr 24px;
+  grid-template-columns: 22px 92px 1fr 24px;
   align-items: center;
   gap: 8px;
   color: var(--text-2);
@@ -302,8 +366,8 @@ button.iconBtn:hover {
 }
 
 .appIcon {
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
   object-fit: contain;
   border-radius: 4px;
 }
@@ -318,8 +382,12 @@ button.iconBtn:hover {
   display: flex;
   align-items: center;
   gap: 5px;
+  min-width: 0;
   font-size: var(--fs-sm);
   white-space: nowrap;
+}
+
+.appName > span {
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -329,8 +397,7 @@ button.iconBtn:hover {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 6px var(--accent);
+  background: var(--ok);
 }
 
 /* --- kilit tuşları ------------------------------------------------------------ */
@@ -338,27 +405,25 @@ button.iconBtn:hover {
 .lock {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 14px 18px;
+  gap: 10px;
+  padding: 7px 18px 7px 7px;
+  white-space: nowrap;
 }
 
 .lockBadge {
   flex: none;
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   display: grid;
   place-items: center;
-  border-radius: 12px;
-  background: var(--tile);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.13);
   color: var(--text-2);
-  transition:
-    background var(--t-med) ease,
-    color var(--t-med) ease;
 }
 
 .lockBadge[data-on] {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: #fff;
+  color: #1c1c1e;
 }
 
 .lockBadge[data-animated] {
@@ -366,29 +431,63 @@ button.iconBtn:hover {
 }
 
 @keyframes pop {
-  0% {
-    scale: 0.7;
+  from {
+    scale: 0.82;
   }
-  60% {
-    scale: 1.12;
+}
+
+.padlock {
+  overflow: visible;
+}
+
+.shackle {
+  transform-origin: 16px 11px;
+  transform: translateY(-2.5px) rotate(16deg);
+}
+
+.lockBadge[data-on] .shackle {
+  transform: none;
+}
+
+.lockBadge[data-animated] .shackle {
+  animation: unlock 420ms var(--ease-spring);
+}
+
+.lockBadge[data-animated][data-on] .shackle {
+  animation-name: lock;
+}
+
+@keyframes unlock {
+  from {
+    transform: none;
   }
-  100% {
-    scale: 1;
+}
+
+@keyframes lock {
+  from {
+    transform: translateY(-2.5px) rotate(16deg);
   }
 }
 
 .lockText {
-  font-size: var(--fs-lg);
+  font-size: 14px;
   font-weight: 560;
-  letter-spacing: var(--tracking-tight);
+  letter-spacing: -0.01em;
+}
+
+.lockState {
+  margin-left: 6px;
+  font-size: 14px;
+  letter-spacing: -0.01em;
+  color: var(--text-2);
 }
 
 .lock[data-bold] .lockText {
-  font-weight: 800;
+  font-weight: 700;
 }
 
-.lock[data-bold] .lockBadge svg {
-  stroke-width: 2.4;
+.lock[data-bold] .lockState {
+  font-weight: 560;
 }
 
 /* --- sıradaki ------------------------------------------------------------------ */
@@ -397,14 +496,13 @@ button.iconBtn:hover {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 16px 12px 12px;
+  padding: 14px 18px 14px 14px;
 }
 
 .nextUp .kicker {
-  color: var(--accent);
-  font-weight: 650;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: var(--fs-sm);
+  font-weight: 560;
+  color: var(--text-2);
 }
 
 /* --- medya --------------------------------------------------------------------- */
@@ -419,12 +517,12 @@ button.iconBtn:hover {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 14px 16px 12px;
+  padding: 14px 16px 10px 14px;
 }
 
 .media[data-compact] .mediaBody {
   gap: 6px;
-  padding: 10px 12px 8px;
+  padding: 12px 14px 8px 12px;
 }
 
 .mediaTop {
@@ -452,85 +550,81 @@ button.iconBtn:hover {
 
 .seek {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  padding-left: 2px;
 }
 
-.time {
+.seek .slider {
   flex: none;
-  min-width: 30px;
-  font-size: var(--fs-xs);
-  font-variant-numeric: tabular-nums;
-  color: var(--text-3);
+  height: 16px;
 }
 
-.time:last-child {
-  text-align: right;
+.times {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
 }
 
 .controls {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 18px;
 }
 
 .ctl {
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
   border-radius: 50%;
-  color: var(--text);
+  color: #fff;
   transition:
-    background var(--t-fast) ease,
-    scale var(--t-fast) var(--ease-out),
+    background var(--t-med) ease,
+    scale var(--t-med) var(--ease-out),
     opacity var(--t-fast) ease;
 }
 
 .ctl:hover:not(:disabled) {
-  background: var(--tile-hover);
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .ctl:active:not(:disabled) {
-  scale: 0.92;
+  scale: 0.88;
+  background: rgba(255, 255, 255, 0.18);
+  transition-duration: 60ms;
 }
 
 .ctl:disabled {
-  opacity: 0.35;
+  opacity: 0.3;
 }
 
 .ctl[data-small] {
-  width: 28px;
-  height: 28px;
-  color: var(--text-3);
+  width: 32px;
+  height: 32px;
+  color: var(--text-2);
 }
 
 .ctl[data-small][data-on] {
-  color: var(--accent);
-  background: var(--accent-soft);
+  color: #1c1c1e;
+  background: var(--fill);
 }
 
-.ctl[data-main] {
-  width: 42px;
-  height: 42px;
-  background: var(--accent);
-  color: var(--on-accent);
+/* Karıştır ve tekrar kenarlarda, asıl düğmeler ortada. */
+.ctl[data-small]:first-child:not(:last-child) {
+  margin-right: auto;
 }
 
-.ctl[data-main]:hover:not(:disabled) {
-  background: var(--accent);
-  filter: brightness(1.1);
+.ctl[data-small]:last-child:not(:first-child) {
+  margin-left: auto;
 }
 
 .media[data-compact] .ctl {
-  width: 30px;
-  height: 30px;
-}
-
-.media[data-compact] .ctl[data-main] {
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
 }
 
 .mediaVol {
@@ -538,13 +632,11 @@ button.iconBtn:hover {
 }
 
 .mediaBody > .mediaVol:first-child {
-  padding: 0 0 8px;
-  border-bottom: 1px solid var(--hairline);
+  padding: 0;
 }
 
 .mediaBody > .mediaVol:last-child {
-  padding: 8px 0 0;
-  border-top: 1px solid var(--hairline);
+  padding: 0 0 4px;
 }
 
 /* --- medya arka planları ------------------------------------------------------ */

@@ -25,7 +25,7 @@ use windows::Win32::UI::Shell::{
     QUNS_BUSY, QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN, SHQueryUserNotificationState,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetCursorPos, GetForegroundWindow, HWND_TOPMOST, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE,
+    GetCursorPos, GetForegroundWindow, HWND_TOPMOST, IsWindowVisible, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE,
     SetWindowPos, ShowWindow,
 };
 
@@ -296,15 +296,27 @@ fn monitor_rect(monitor: HMONITOR) -> (RECT, f64) {
     (rect, scale)
 }
 
+/// Sayfadaki kartın çevresindeki gölge payı (CSS piksel; FlyoutWindow → PAD).
+const PAD: f64 = 24.0;
+
+/// Kartın buzlu camı: kart görünmeden hemen önce arkasındaki ekran.
+#[derive(Serialize, Clone)]
+pub struct Backdrop {
+    pub image: String,
+    pub luma: f64,
+}
+
 /// `width`/`height`: sayfanın tam içeriği (CSS piksel). 0 → gizle.
 /// Her kart gösterilişinde / boyutu değişince sayfa yeniden çağırır.
-pub fn layout(app: &AppHandle, width: f64, height: f64) -> AppResult<()> {
+/// Kart yeni beliriyorsa arkasının camını döner (görünürken alınmaz: kendisi de
+/// görüntüye girerdi; oyunda alınmaz: ekran okumak oyunu takıltabilir).
+pub fn layout(app: &AppHandle, width: f64, height: f64) -> AppResult<Option<Backdrop>> {
     let hwnd = window(app)?.hwnd()?;
     if width <= 0.0 || height <= 0.0 {
         unsafe {
             let _ = ShowWindow(hwnd, SW_HIDE);
         }
-        return Ok(());
+        return Ok(None);
     }
     let cfg = app
         .try_state::<ConfigStore>()
@@ -320,6 +332,16 @@ pub fn layout(app: &AppHandle, width: f64, height: f64) -> AppResult<()> {
     let w = (width * dpi).round() as i32;
     let h = (height * dpi).round() as i32;
     let (x, y) = spot.origin(area_in(monitor), w, h);
+    let appearing = !unsafe { IsWindowVisible(hwnd) }.as_bool();
+    let backdrop = if appearing && cfg.glass && !busy().0 {
+        let pad = (PAD * placement::ui_scale() * dpi).round() as i32;
+        super::glass::capture(x + pad, y + pad, w - 2 * pad, h - 2 * pad).map(|g| Backdrop {
+            image: g.image,
+            luma: g.luma,
+        })
+    } else {
+        None
+    };
     unsafe {
         // Pencere başka DPI'lı ekrana geçince Windows boyutu yeniden hesaplar:
         // ikinci çağrı hedef boyutu o DPI'da yeniden oturtur.
@@ -330,7 +352,7 @@ pub fn layout(app: &AppHandle, width: f64, height: f64) -> AppResult<()> {
         }
         let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
     }
-    Ok(())
+    Ok(backdrop)
 }
 
 pub fn hide(app: &AppHandle) -> AppResult<()> {

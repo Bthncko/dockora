@@ -1,8 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { commands, events, report, type FlyoutShow, type FlyoutsConfig } from "../../lib/ipc";
+import {
+  commands,
+  events,
+  report,
+  type Backdrop,
+  type FlyoutShow,
+  type FlyoutsConfig,
+} from "../../lib/ipc";
 import { startConfigSync, useConfig } from "../../lib/store";
-import { applyTheme, uiScale } from "../../lib/theme";
+import { applyTheme, glassAlpha, uiScale } from "../../lib/theme";
 import { useService } from "../../lib/useService";
 import { BrightnessCard, LockCard, MediaCard, NextUpCard, VolumeCard } from "./Cards";
 import styles from "./Flyout.module.css";
@@ -12,9 +19,14 @@ startConfigSync();
 /** Kartın her yanındaki boşluk: gölge + kayma payı (pencere buna dahil boyutlanır). */
 const PAD = 24;
 const ENTER_MS = 320;
+/** Yay eğrisinin kendi oturma süresi. */
+const SPRING_MS = 520;
 const EXIT_MS = 240;
 
 const EASING: Record<FlyoutsConfig["easing"], string> = {
+  /** Sönüm 0.82, yanıt 0.32 sn: hafifçe taşıp oturur. */
+  spring:
+    "linear(0, 0.098, 0.297, 0.504, 0.68, 0.811, 0.9, 0.956, 0.988, 1.004, 1.01, 1.011, 1.01, 1.007, 1.005, 1.003, 1.002, 1.001, 1, 1, 1)",
   linear: "linear",
   sine: "cubic-bezier(0.37, 0, 0.63, 1)",
   quad: "cubic-bezier(0.45, 0, 0.55, 1)",
@@ -26,13 +38,14 @@ type Shown = { data: FlyoutShow; seq: number };
 function widthOf(data: FlyoutShow, f: FlyoutsConfig) {
   switch (data.kind) {
     case "media":
-      return f.media.compact ? 320 : 380;
+      return f.media.compact ? 300 : 348;
     case "nextUp":
       return 320;
     case "lockKey":
-      return 270;
+      // Yazı kadar: hap içeriğine göre uzar.
+      return null;
     case "volume":
-      return 320;
+      return 300;
     case "brightness":
       return 300;
   }
@@ -65,6 +78,7 @@ export function FlyoutWindow() {
   const [shown, setShown] = useState<Shown | null>(null);
   const [leaving, setLeaving] = useState(false);
   const [hover, setHover] = useState(false);
+  const [glass, setGlass] = useState<Backdrop>(null);
   const frame = useRef<HTMLDivElement>(null);
   const seq = useRef(0);
   const zoom = config ? uiScale(config.theme) : 1;
@@ -88,7 +102,8 @@ export function FlyoutWindow() {
 
   const speed = f ? Math.max(0, f.animationSpeed) : 1;
   const exitMs = speed > 0 ? Math.round(EXIT_MS / speed) : 0;
-  const enterMs = speed > 0 ? Math.round(ENTER_MS / speed) : 0;
+  const enterMs =
+    speed > 0 ? Math.round((f?.easing === "spring" ? SPRING_MS : ENTER_MS) / speed) : 0;
 
   // Süre: yeni olay yeniden başlatır, üstündeyken durur.
   const life = shown && f ? lifeOf(shown.data, f) : null;
@@ -106,6 +121,7 @@ export function FlyoutWindow() {
       setShown(null);
       setLeaving(false);
       setHover(false);
+      setGlass(null);
       commands.flyoutHold(false).catch(report("flyout_hold"));
       commands.flyoutHide().catch(report("flyout_hide"));
     }, exitMs + 20);
@@ -134,6 +150,8 @@ export function FlyoutWindow() {
     const send = () =>
       commands
         .flyoutLayout(el.offsetWidth * zoom, el.offsetHeight * zoom)
+        // Yalnızca kart yeni belirirken gelir; sonraki boyutlarda öncekisi kalır.
+        .then((g) => g && setGlass(g))
         .catch(report("flyout_layout"));
     send();
     const ro = new ResizeObserver(send);
@@ -144,13 +162,18 @@ export function FlyoutWindow() {
   if (!shown || !f || !config) return null;
   const { data } = shown;
   const bottom = f.placement.anchor.startsWith("bottom");
+  const width = widthOf(data, f);
+  const frosted = f.glass && config.theme.glass !== "flat" ? glass : null;
   const vars = {
     "--fly-enter": `${enterMs}ms`,
     "--fly-exit": `${exitMs}ms`,
     "--fly-ease": EASING[f.easing] ?? EASING.cubic,
-    "--fly-slide": `${bottom ? 18 : -18}px`,
+    // Yayın taşması çıkışta geri zıplama gibi görünür: kapanış düz hızlanır.
+    "--fly-ease-exit":
+      f.easing === "spring" ? "cubic-bezier(0.4, 0, 0.9, 0.6)" : (EASING[f.easing] ?? EASING.cubic),
+    "--fly-slide": `${bottom ? 14 : -14}px`,
     padding: PAD,
-    width: widthOf(data, f) + PAD * 2,
+    width: width === null ? "max-content" : width + PAD * 2,
     zoom,
   } as CSSProperties;
 
@@ -163,7 +186,20 @@ export function FlyoutWindow() {
       onPointerEnter={() => setHover(true)}
       onPointerLeave={() => setHover(false)}
     >
-      <div className={styles.card} data-solid={!f.glass || undefined} data-kind={data.kind}>
+      <div
+        className={styles.card}
+        data-solid={!f.glass || undefined}
+        data-frosted={frosted ? "" : undefined}
+        data-kind={data.kind}
+        style={
+          frosted
+            ? ({
+                "--card-image": `url("${frosted.image}")`,
+                "--panel-alpha": glassAlpha(config.theme, frosted.luma).toFixed(3),
+              } as CSSProperties)
+            : undefined
+        }
+      >
         {data.kind === "media" && (
           <MediaCard
             cfg={f.media}

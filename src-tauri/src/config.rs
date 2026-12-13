@@ -98,7 +98,7 @@ pub struct FlyoutsConfig {
     pub hide_in_fullscreen: bool,
     /// Animasyon hızı çarpanı; 0 = animasyonsuz.
     pub animation_speed: f64,
-    /// "linear" | "sine" | "quad" | "cubic".
+    /// "spring" | "linear" | "sine" | "quad" | "cubic".
     pub easing: String,
     pub album_accent: bool,
     pub glass: bool,
@@ -122,7 +122,7 @@ impl Default for FlyoutsConfig {
             monitor: "primary".into(),
             hide_in_fullscreen: false,
             animation_speed: 1.0,
-            easing: "quad".into(),
+            easing: "spring".into(),
             album_accent: false,
             glass: true,
             app_filter: FlyoutAppFilter::default(),

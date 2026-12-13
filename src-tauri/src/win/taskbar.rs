@@ -177,6 +177,7 @@ fn watch() {
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
             match msg.message {
                 WM_TIMER => {
+                    super::appbar::tick();
                     if CONTROL
                         .get()
                         .is_some_and(|c| c.want_hidden.load(Ordering::SeqCst))

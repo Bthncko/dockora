@@ -22,7 +22,7 @@ export type NotifyAnchor =
 export type NotifyPosition = { anchor: NotifyAnchor; x: number; y: number };
 
 export type FlyoutMonitor = "primary" | "cursor" | "focused";
-export type FlyoutEasing = "linear" | "sine" | "quad" | "cubic";
+export type FlyoutEasing = "spring" | "linear" | "sine" | "quad" | "cubic";
 export type FlyoutMediaBackground = "none" | "coverGlow" | "risingGlow" | "blur";
 export type FlyoutLockKey = "caps" | "num" | "scroll" | "insert" | "touchpad";
 
@@ -628,7 +628,8 @@ export const commands = {
   notifyLayout: (width: number, height: number) => invoke<void>("notify_layout", { width, height }),
   notifyHovered: () => invoke<boolean>("notify_hovered"),
   /** Flyout penceresi: içerik boyutu (CSS px, tam pencere); konumlar ve gösterir. 0 → gizle. */
-  flyoutLayout: (width: number, height: number) => invoke<void>("flyout_layout", { width, height }),
+  flyoutLayout: (width: number, height: number) =>
+    invoke<Backdrop>("flyout_layout", { width, height }),
   /** Kart sayfası dinleyicisini kaydetti (bekleyen kart varsa gönderilir). */
   flyoutReady: () => invoke<void>("flyout_ready"),
   flyoutHide: () => invoke<void>("flyout_hide"),

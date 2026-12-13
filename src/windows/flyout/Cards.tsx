@@ -10,19 +10,14 @@ import {
   type MediaTimeline,
   type RepeatMode,
 } from "../../lib/ipc";
-import { pct, t } from "../../lib/i18n";
+import { pct, t, tc } from "../../lib/i18n";
 import { useService } from "../../lib/useService";
 import { rgbCss, type Rgb } from "../../lib/color";
 import {
   ChevronIcon,
   CloseIcon,
   KeyboardIcon,
-  LockIcon,
   MusicIcon,
-  NextIcon,
-  PauseIcon,
-  PlayIcon,
-  PrevIcon,
   RepeatIcon,
   ShuffleIcon,
   SpeakerIcon,
@@ -44,7 +39,11 @@ const KNOWN: Record<string, string> = {
 /** "SpotifyAB.SpotifyMusic_…!Spotify" / "chrome.exe" → okunur oynatıcı adı. */
 function playerName(id: string): string {
   let n = id.includes("!") ? id.slice(id.lastIndexOf("!") + 1) : id;
-  n = n.replace(/\.exe$/i, "").split(/[\\/]/).pop() ?? n;
+  n =
+    n
+      .replace(/\.exe$/i, "")
+      .split(/[\\/]/)
+      .pop() ?? n;
   if (n.includes(".") && !id.includes("!")) n = n.split(".").pop() ?? n;
   const k = KNOWN[n.toLowerCase()];
   if (k) return k === "Medya Oynatıcı" ? t(k) : k;
@@ -149,10 +148,36 @@ function VolumeRow({ init }: { init: Vol }) {
 
 export function VolumeCard({ cfg, init }: { cfg: FlyoutsConfig["volume"]; init: Vol }) {
   const [open, setOpen] = useState(false);
-  const [vol] = useVolume(init);
+  const [vol, setVol] = useVolume(init);
+  const send = useThrottle((v: number) => commands.setVolume(v).catch(report("set_volume")));
+  const silent = vol.muted || vol.level === 0;
   return (
-    <div className={styles.volCard}>
-      <VolumeRow init={init} />
+    <div className={styles.levelCard}>
+      <div className={styles.levelRow}>
+        <Slider
+          label={t("Ses")}
+          value={vol.muted ? 0 : vol.level / 100}
+          onChange={(v) => {
+            setVol({ ...vol, level: Math.round(v * 100), muted: false });
+            send(v);
+          }}
+          onCommit={(v) => commands.setVolume(v).catch(report("set_volume"))}
+        >
+          <SpeakerIcon level={vol.level} muted={silent} size={22} />
+          <span className={styles.levelText}>{vol.muted ? t("Sessiz") : pct(vol.level)}</span>
+        </Slider>
+        {/* Çubuğun üstündeki simge de düğme: sürüklemeyi başlatmasın diye ayrı katman. */}
+        <button
+          type="button"
+          className={styles.muteHit}
+          aria-label={t("Sessiz")}
+          aria-pressed={vol.muted}
+          onClick={() => {
+            setVol({ ...vol, muted: !vol.muted });
+            commands.setMute(!vol.muted).catch(report("set_mute"));
+          }}
+        />
+      </div>
       <div className={styles.subRow}>
         <span className={styles.device}>{vol.device || t("Ses")}</span>
         {cfg.mixer && (
@@ -215,7 +240,7 @@ function Mixer({ highlight }: { highlight: boolean }) {
             </span>
           )}
           <span className={styles.appName}>
-            {r.name}
+            <span>{r.name}</span>
             {highlight && r.active && <i className={styles.dot} />}
           </span>
           <Slider
@@ -266,10 +291,7 @@ export function BrightnessCard({ level }: { level: number }) {
     commands.setBrightness(p).catch(report("set_brightness")),
   );
   return (
-    <div className={styles.volRow}>
-      <span className={styles.iconBtn} data-static>
-        <SunIcon size={18} />
-      </span>
+    <div className={styles.levelCard}>
       <Slider
         label={t("Parlaklık")}
         value={v / 100}
@@ -280,27 +302,73 @@ export function BrightnessCard({ level }: { level: number }) {
         onCommit={(x) =>
           commands.setBrightness(Math.round(x * 100)).catch(report("set_brightness"))
         }
-      />
-      <span className={styles.pct}>{v}%</span>
+      >
+        <SunIcon size={22} />
+        <span className={styles.levelText}>{pct(v)}</span>
+      </Slider>
     </div>
   );
 }
 
 // --- kilit tuşları ---------------------------------------------------------------
 
-function lockText(key: FlyoutLockKey, on: boolean) {
+function lockName(key: FlyoutLockKey) {
   switch (key) {
     case "caps":
-      return on ? t("Caps Lock açık") : t("Caps Lock kapalı");
+      return "Caps Lock";
     case "num":
-      return on ? t("Num Lock açık") : t("Num Lock kapalı");
+      return "Num Lock";
     case "scroll":
-      return on ? t("Scroll Lock açık") : t("Scroll Lock kapalı");
+      return "Scroll Lock";
     case "insert":
-      return on ? t("Üzerine yazma modu") : t("Ekleme modu");
+      return "Insert";
     case "touchpad":
-      return on ? t("Dokunmatik yüzey açık") : t("Dokunmatik yüzey kapalı");
+      return t("Dokunmatik yüzey");
   }
+}
+
+function lockState(key: FlyoutLockKey, on: boolean) {
+  if (key === "insert") return on ? t("Üzerine yazma") : t("Ekleme");
+  return on ? tc("anahtar", "Açık") : t("Kapalı");
+}
+
+/** Asma kilit: kapanınca halkası iner, açılınca kalkıp yana döner. */
+function Padlock() {
+  return (
+    <svg
+      className={styles.padlock}
+      width={20}
+      height={20}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.2}
+      strokeLinecap="round"
+      aria-hidden
+    >
+      <path className={styles.shackle} d="M8 11V7.8a4 4 0 0 1 8 0V11" />
+      <rect x="5" y="10.5" width="14" height="10" rx="3" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+/** Caps Lock: klavyedeki ok; açıkken dolu. */
+function CapsGlyph({ on }: { on: boolean }) {
+  return (
+    <svg
+      width={20}
+      height={20}
+      viewBox="0 0 24 24"
+      fill={on ? "currentColor" : "none"}
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M12 3.5 4.5 11.5h4v4h7v-4h4z" />
+      <rect x="8.5" y="18.2" width="7" height="2.6" rx="0.8" />
+    </svg>
+  );
 }
 
 export function LockCard({
@@ -315,22 +383,25 @@ export function LockCard({
   seq: number;
 }) {
   return (
-    <div className={styles.lock} data-bold={cfg.bold || undefined}>
+    <div className={styles.lock} data-bold={cfg.bold || undefined} data-on={on || undefined}>
       <span
         key={cfg.animated ? seq : "static"}
         className={styles.lockBadge}
         data-on={on || undefined}
         data-animated={cfg.animated || undefined}
       >
-        {lockKey === "insert" ? (
+        {lockKey === "caps" ? (
+          <CapsGlyph on={on} />
+        ) : lockKey === "insert" ? (
           <KeyboardIcon size={20} />
         ) : lockKey === "touchpad" ? (
           <TouchpadIcon size={20} />
         ) : (
-          <LockIcon size={20} />
+          <Padlock />
         )}
       </span>
-      <span className={styles.lockText}>{lockText(lockKey, on)}</span>
+      <span className={styles.lockText}>{lockName(lockKey)}</span>
+      <span className={styles.lockState}>{lockState(lockKey, on)}</span>
     </div>
   );
 }
@@ -364,7 +435,7 @@ export function NextUpCard({
 }) {
   return (
     <div className={styles.nextUp}>
-      <Art src={art} size={52} />
+      <Art src={art} size={48} />
       <div className={styles.text}>
         <span className={styles.kicker}>{t("Sıradaki")}</span>
         <span className={styles.title}>{title}</span>
@@ -373,6 +444,38 @@ export function NextUpCard({
     </div>
   );
 }
+
+/* Dolgun, köşeleri yuvarlak oynatma simgeleri (dock'takiler ince ve küçük). */
+const GLYPH = {
+  viewBox: "0 0 32 32",
+  fill: "currentColor",
+  stroke: "currentColor",
+  strokeWidth: 2.4,
+  strokeLinejoin: "round",
+  "aria-hidden": true,
+} as const;
+
+const PlayGlyph = () => (
+  <svg {...GLYPH} width={32} height={32}>
+    <path d="M10 6.5v19L25.5 16z" />
+  </svg>
+);
+const PauseGlyph = () => (
+  <svg {...GLYPH} width={32} height={32} stroke="none">
+    <rect x="8" y="5.5" width="5.6" height="21" rx="1.8" />
+    <rect x="18.4" y="5.5" width="5.6" height="21" rx="1.8" />
+  </svg>
+);
+const NextGlyph = () => (
+  <svg {...GLYPH} width={28} height={28}>
+    <path d="M4.5 9.5v13L15 16zM17 9.5v13L27.5 16z" />
+  </svg>
+);
+const PrevGlyph = () => (
+  <svg {...GLYPH} width={28} height={28}>
+    <path d="M27.5 9.5v13L17 16zM15 9.5v13L4.5 16z" />
+  </svg>
+);
 
 // --- medya -------------------------------------------------------------------------
 
@@ -427,7 +530,11 @@ export function MediaCard({
   const useArt = art && artSrc ? art : null;
   const style = {
     ...(albumAccent && useArt
-      ? { "--accent": rgbCss(useArt), "--accent-soft": `rgb(${useArt.join(" ")} / 0.2)` }
+      ? {
+          "--accent": rgbCss(useArt),
+          "--accent-soft": `rgb(${useArt.join(" ")} / 0.2)`,
+          "--fill": `color-mix(in srgb, ${rgbCss(useArt)} 45%, white)`,
+        }
       : null),
     "--glow": useArt ? rgbCss(useArt) : "var(--accent)",
   } as CSSProperties;
@@ -449,7 +556,7 @@ export function MediaCard({
   const dur = tl?.durationMs ?? 0;
   const pos = dragPos ?? tl?.positionMs ?? 0;
   const bg = cfg.background;
-  const artSize = compact ? 46 : 64;
+  const artSize = compact ? 44 : 60;
 
   return (
     <div
@@ -486,7 +593,6 @@ export function MediaCard({
         </div>
         {media && cfg.showSeekbar && tl && dur > 0 && (
           <div className={styles.seek}>
-            <span className={styles.time}>{fmt(pos)}</span>
             <Slider
               thin
               label={t("Konum")}
@@ -502,7 +608,10 @@ export function MediaCard({
                 releaseSeek();
               }}
             />
-            <span className={styles.time}>{fmt(dur)}</span>
+            <div className={styles.times}>
+              <span>{fmt(pos)}</span>
+              <span>-{fmt(dur - pos)}</span>
+            </div>
           </div>
         )}
         {media && (
@@ -529,7 +638,7 @@ export function MediaCard({
               aria-label={t("Önceki")}
               onClick={() => commands.mediaPrev().catch(report("media_prev"))}
             >
-              <PrevIcon size={20} />
+              <PrevGlyph />
             </button>
             <button
               type="button"
@@ -538,7 +647,7 @@ export function MediaCard({
               aria-label={media.playing ? t("Duraklat") : t("Oynat")}
               onClick={() => commands.mediaToggle().catch(report("media_toggle"))}
             >
-              {media.playing ? <PauseIcon size={22} /> : <PlayIcon size={22} />}
+              {media.playing ? <PauseGlyph /> : <PlayGlyph />}
             </button>
             <button
               type="button"
@@ -547,7 +656,7 @@ export function MediaCard({
               aria-label={t("Sonraki")}
               onClick={() => commands.mediaNext().catch(report("media_next"))}
             >
-              <NextIcon size={20} />
+              <NextGlyph />
             </button>
             {cfg.showRepeat && !compact && repeat !== null && (
               <button

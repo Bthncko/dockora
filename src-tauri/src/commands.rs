@@ -929,9 +929,12 @@ pub fn preview_notification_sound(id: String) {
 
 /// Kart penceresi: sayfa içeriğinin boyu (CSS piksel). Konumlar ve gösterir; 0 → gizle.
 #[tauri::command]
-pub fn flyout_layout(app: AppHandle, width: f64, height: f64) -> CmdResult {
-    crate::win::flyout::layout(&app, width, height)?;
-    Ok(())
+pub fn flyout_layout(
+    app: AppHandle,
+    width: f64,
+    height: f64,
+) -> CmdResult<Option<crate::win::flyout::Backdrop>> {
+    Ok(crate::win::flyout::layout(&app, width, height)?)
 }
 
 /// Kart sayfası `flyout:show` dinleyicisini kaydetti; bekleyen kart varsa gider.
