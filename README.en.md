@@ -4,7 +4,9 @@
 
 **Dockora** is a glass-style dock
 that replaces the Windows 11 taskbar. Open apps, clock and calendar, music (including
-the Spotify queue), weather, volume, battery, Wi-Fi and Bluetooth — all in one bar.
+the Spotify queue), weather, volume, battery, Wi-Fi and Bluetooth — all in one bar. On top there is an
+optional Dynamic Island and Apple-style volume and brightness indicators, and almost
+every part of the dock, its widgets and the indicators can be restyled.
 
 Built with Tauri 2 (Rust) + React + TypeScript. Free and open source (MIT).
 
@@ -32,10 +34,71 @@ Built with Tauri 2 (Rust) + React + TypeScript. Free and open source (MIT).
 - **Weather** – current conditions for any city (Open-Meteo, no API key needed)
 - **System tray** – volume, battery, Wi-Fi and Bluetooth
 - **Dock-style notifications** – Windows notifications shown as dock cards (optional)
-- **Customizable** – color, glass effect, size and widget placement
+- **Dynamic Island** – a pill at the top of the screen for indicators and live
+  activities: timers, meetings, downloads, rain, music, song lyrics (optional)
+- **Indicators** – six styles for volume, brightness, lock keys and media, plus mic,
+  camera, charging, Bluetooth, network, keyboard layout, screenshot and USB
+- **Customizable** – five dock styles, per-widget looks, a live editor, light/dark
+  or automatic colors, themes you can share and profiles that switch on their own
 - **Auto-updates** – signed updates installed automatically
 - **Lightweight & private** – no telemetry, no server, settings stay on your PC
 - **Two languages** – English and Turkish (see [Languages](#languages))
+
+## Dynamic Island
+
+A small pill at the top center of the screen. Indicators such as volume, brightness,
+Caps Lock and Bluetooth open from it, and it grows when you hover over it. While
+Claude Code is working a crab shows up, while music plays the album art does; when
+both happen they sit side by side.
+
+![Dynamic Island](docs/screenshots/island.gif)
+
+Live activities: timer, stopwatch and pomodoro; a meeting countdown with a **Join**
+button; browser downloads; a rain alert; notification drops; a dot while the mic or
+camera is in use; a charging animation; a shelf to park files on; and clipboard
+history.
+
+![Live activities](docs/screenshots/island-live.png)
+
+**Song lyrics** (optional): the current line of the playing song scrolls in the
+pill. The longer the line, the wider the island grows; lyrics are never cut off.
+
+![Song lyrics](docs/screenshots/lyrics.gif)
+
+The island is off by default: turn it on in **Settings → Flyouts → Dynamic Island**.
+When it is off, indicators show up as separate cards.
+
+## Indicators
+
+Six styles for the volume, brightness, lock key and media cards: Apple, Windows 11,
+Minimal, Segmented, Ring and Vertical. Size, corners, glass, fill color and the
+entry animation are adjustable, and each card can go in its own spot. There are
+also indicators for the mic, camera, charging and battery, Bluetooth, network,
+keyboard layout, screenshots and USB, each with its own switch.
+
+![Indicator styles](docs/screenshots/indicator-styles.png)
+
+## Customization
+
+- **Dock styles:** Strip, Floating, Island, Minimal and macOS. Height, distance
+  from the edge, width, icon size, magnification, background (glass, solid,
+  gradient, wallpaper color), border, shadow and custom CSS.
+- **Widgets:** every widget has its own look (icon, text, color, size) and its own
+  options, such as seconds and date on the clock or humidity and wind on weather.
+- **Live editor:** a preview of the dock in Settings; drag widgets around, and
+  **Try on screen** shows a change on the real dock for 10 seconds.
+- **Colors:** light, dark, follow Windows or switch by time of day; accent color
+  from your wallpaper.
+- **Themes and profiles:** 6 built-in themes; save your own and share it as a
+  file. Profiles change the look on their own while gaming, presenting, at set
+  hours or when certain apps are open.
+
+![Dock styles](docs/screenshots/dock-styles.png)
+
+<p align="center">
+  <img src="docs/screenshots/settings-appearance.png" alt="Appearance settings" width="49%">
+  <img src="docs/screenshots/settings-themes.png" alt="Themes" width="49%">
+</p>
 
 ## Installation
 
@@ -52,8 +115,9 @@ Built with Tauri 2 (Rust) + React + TypeScript. Free and open source (MIT).
 
 - **Hide the Windows taskbar:** right-click an empty spot on the dock →
   **Hide the Windows taskbar**. The Windows taskbar comes back when the dock closes.
-- **Settings:** same menu → **Settings…**. Color, glass, size, widget placement,
-  weather city, calendar subscriptions and the language are here.
+- **Settings:** same menu → **Settings…**. The dock's look, themes, widget
+  placement, flyouts and the Dynamic Island, weather city, calendar subscriptions
+  and the language are here.
 - **Calendar:** Settings → Clock & calendar → paste Google Calendar's "secret
   address in iCal format". Keep that address private.
 
@@ -104,14 +168,15 @@ The dock collects no usage data or statistics and has no server of its own.
 Settings and logins stay on this computer in `%APPDATA%\com.proxd.akillidock`.
 The only outbound connections are:
 
-| Purpose             | Destination                               | What is sent                           |
-| ------------------- | ----------------------------------------- | -------------------------------------- |
-| Weather             | `api.open-meteo.com`                      | Coordinates of the selected city       |
-| City search         | `geocoding-api.open-meteo.com`            | The city name you type                 |
-| Calendar            | The iCal addresses you paste              | Only the address itself (download)     |
-| Spotify (optional)  | `accounts.spotify.com`, `api.spotify.com` | Your Client ID and Spotify login       |
-| AI usage (optional) | `api.anthropic.com`                       | Claude Code's session token            |
-| Updates             | `github.com` (this repo)                  | Nothing; only the release file is read |
+| Purpose             | Destination                               | What is sent                                        |
+| ------------------- | ----------------------------------------- | --------------------------------------------------- |
+| Weather, rain alert | `api.open-meteo.com`                      | Coordinates of the selected city                    |
+| City search         | `geocoding-api.open-meteo.com`            | The city name you type                              |
+| Calendar            | The iCal addresses you paste              | Only the address itself (download)                  |
+| Spotify (optional)  | `accounts.spotify.com`, `api.spotify.com` | Your Client ID and Spotify login                    |
+| AI usage (optional) | `api.anthropic.com`                       | Claude Code's session token                         |
+| Lyrics (optional)   | `lrclib.net`                              | Title, artist, album and length of the playing song |
+| Updates             | `github.com` (this repo)                  | Nothing; only the release file is read              |
 
 - **AI usage widget (optional):** if Claude Code is installed, the widget **only
   reads** the session token in `~/.claude/.credentials.json` and sends it only to
@@ -121,6 +186,8 @@ The only outbound connections are:
   this happens.
 - **Notifications:** with dock-style notifications on, Windows notifications are
   shown in the dock's own cards; their content never leaves your PC.
+- **Clipboard history and shelf** (island, optional): kept only on this computer and
+  never sent anywhere. Content copied from password managers is never saved.
 - **Signed updates:** the dock only installs releases signed with this repo's key.
 
 Found a security issue? Please report it privately via **Security → Report a
@@ -134,6 +201,7 @@ Issues and pull requests are welcome — translations into new languages too (se
 npm install
 npm run tauri dev      # development
 npm run lint && npm run format:check
+node --test scripts/*.test.mjs
 cd src-tauri && cargo clippy && cargo test
 ```
 

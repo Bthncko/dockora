@@ -4,7 +4,9 @@
 
 **Dockora**, Windows 11 görev çubuğunun yerine
 geçen, cam görünümlü bir dock. Açık uygulamalar, saat ve takvim, müzik (Spotify
-sıradakiler dahil), hava durumu, ses, pil, Wi-Fi ve Bluetooth tek çubukta.
+sıradakiler dahil), hava durumu, ses, pil, Wi-Fi ve Bluetooth tek çubukta. Üstte
+isteğe bağlı bir Dynamic Island, Apple tarzı ses ve parlaklık göstergeleri var;
+dock'un, araçların ve göstergelerin görünümü baştan sona değiştirilebilir.
 
 ![Dockora tanıtım](docs/screenshots/demo.gif)
 
@@ -22,6 +24,62 @@ sıradakiler dahil), hava durumu, ses, pil, Wi-Fi ve Bluetooth tek çubukta.
 
 > Beğendiysen sağ üstten ⭐ vermeyi unutma; projenin daha çok kişiye ulaşmasına yardım ediyor.
 
+## Dynamic Island
+
+Ekranın üst ortasında duran küçük bir hap. Ses, parlaklık, Caps Lock ve Bluetooth
+gibi göstergeler buradan açılır; imleci üzerine getirince büyür. Claude Code
+çalışırken yengeç, müzik çalarken albüm kapağı görünür; ikisi aynı anda olursa yan
+yana durur.
+
+![Dynamic Island](docs/screenshots/island.gif)
+
+Canlı etkinlikler: zamanlayıcı, kronometre ve pomodoro; toplantıya geri sayım ve
+**Katıl** düğmesi; tarayıcı indirmeleri; yağmur uyarısı; bildirim damlası;
+mikrofon ve kamera kullanımda noktası; şarj animasyonu; dosyaları geçici olarak
+bırakabileceğin bir raf ve pano geçmişi.
+
+![Canlı etkinlikler](docs/screenshots/island-live.png)
+
+**Şarkı sözleri** (isteğe bağlı): çalan şarkının o anki satırı hapta akar. Satır ne
+kadar uzunsa ada o kadar genişler, söz hiç kesilmez.
+
+![Şarkı sözleri](docs/screenshots/lyrics.gif)
+
+Ada varsayılan olarak kapalıdır: **Ayarlar → Göstergeler → Dynamic Island**'dan
+açılır. Kapalıyken göstergeler ayrı kartlarda çıkar.
+
+## Göstergeler
+
+Ses, parlaklık, kilit tuşları ve medya kartları için altı stil: Apple, Windows 11,
+Minimal, Segmentli, Halka ve Dikey. Boyut, köşe, cam, dolgu rengi ve giriş
+animasyonu ayarlanabilir; her kart ayrı bir yere konabilir. Mikrofon, kamera,
+şarj ve pil, Bluetooth, internet, klavye dili, ekran görüntüsü ve USB için de
+göstergeler var, her biri ayrı açılıp kapanır.
+
+![Gösterge stilleri](docs/screenshots/indicator-styles.png)
+
+## Özelleştirme
+
+- **Dock stilleri:** Şerit, Yüzen, Ada, Minimal ve macOS. Yükseklik, kenara
+  uzaklık, genişlik, simge boyutu, büyütme efekti, zemin (cam, düz renk, renk
+  geçişi, duvar kâğıdı rengi), kenarlık, gölge ve özel CSS.
+- **Araçlar:** her aracın kendi görünümü (simge, yazı, renk, boyut) ve araca özel
+  seçenekleri var; örneğin saatte saniye ve tarih, havada nem ve rüzgâr.
+- **Canlı düzenleyici:** Ayarlar'da dock'un önizlemesi; araçlar sürükleyip
+  taşınır, **Ekranda dene** değişikliği gerçek dock'ta 10 saniye gösterir.
+- **Renk:** açık, koyu, Windows'u izleyen ya da saate göre değişen renk düzeni;
+  duvar kâğıdından vurgu rengi.
+- **Temalar ve profiller:** 6 hazır tema; kendi temanı kaydedip dosya olarak
+  paylaşabilirsin. Profiller oyunda, sunumda, belirli saatlerde ya da belirli
+  uygulamalar açıkken görünümü kendiliğinden değiştirir.
+
+![Dock stilleri](docs/screenshots/dock-styles.png)
+
+<p align="center">
+  <img src="docs/screenshots/settings-appearance.png" alt="Görünüm ayarları" width="49%">
+  <img src="docs/screenshots/settings-themes.png" alt="Temalar" width="49%">
+</p>
+
 ## Kurulum
 
 1. [Releases](https://github.com/Bthncko/dockora/releases/latest) sayfasından
@@ -36,8 +94,9 @@ sıradakiler dahil), hava durumu, ses, pil, Wi-Fi ve Bluetooth tek çubukta.
 
 - **Windows'un kendi çubuğunu gizlemek için:** dock'un boş bir yerine sağ tıkla →
   **Windows görev çubuğunu gizle**. Dock kapanınca Windows çubuğu geri gelir.
-- **Ayarlar:** aynı menüden **Ayarlar…**. Renk, cam, boyut, widget'ların yeri,
-  hava durumu şehri, takvim abonelikleri ve dil burada.
+- **Ayarlar:** aynı menüden **Ayarlar…**. Dock'un görünümü, temalar, widget'ların
+  yeri, göstergeler ve Dynamic Island, hava durumu şehri, takvim abonelikleri ve
+  dil burada.
 - **Takvim:** Ayarlar → Saat ve takvim → Google Takvim'in "gizli iCal adresi"ni
   yapıştır. Adres gizlidir, kimseyle paylaşma.
 
@@ -90,14 +149,15 @@ Dock hiçbir kullanım verisi ya da istatistik toplamaz, kendi sunucusu yoktur.
 Ayarlar ve girişler yalnızca bu bilgisayarda, `%APPDATA%\com.proxd.akillidock`
 klasöründe durur. Dışarıya yalnızca şu bağlantılar yapılır:
 
-| Ne için                     | Nereye                                    | Ne gider                                     |
-| --------------------------- | ----------------------------------------- | -------------------------------------------- |
-| Hava durumu                 | `api.open-meteo.com`                      | Seçilen şehrin koordinatları                 |
-| Şehir arama                 | `geocoding-api.open-meteo.com`            | Yazılan şehir adı                            |
-| Takvim                      | Yapıştırdığın iCal adresleri              | Yalnızca adresin kendisi (indirme)           |
-| Spotify (isteğe bağlı)      | `accounts.spotify.com`, `api.spotify.com` | Kendi Client ID'n ve Spotify girişin         |
-| AI kullanımı (isteğe bağlı) | `api.anthropic.com`                       | Claude Code'un oturum token'ı                |
-| Güncellemeler               | `github.com` (bu depo)                    | Hiçbir şey; yalnızca sürüm dosyası indirilir |
+| Ne için                      | Nereye                                    | Ne gider                                      |
+| ---------------------------- | ----------------------------------------- | --------------------------------------------- |
+| Hava durumu, yağmur uyarısı  | `api.open-meteo.com`                      | Seçilen şehrin koordinatları                  |
+| Şehir arama                  | `geocoding-api.open-meteo.com`            | Yazılan şehir adı                             |
+| Takvim                       | Yapıştırdığın iCal adresleri              | Yalnızca adresin kendisi (indirme)            |
+| Spotify (isteğe bağlı)       | `accounts.spotify.com`, `api.spotify.com` | Kendi Client ID'n ve Spotify girişin          |
+| AI kullanımı (isteğe bağlı)  | `api.anthropic.com`                       | Claude Code'un oturum token'ı                 |
+| Şarkı sözleri (isteğe bağlı) | `lrclib.net`                              | Çalan şarkının adı, sanatçısı, albümü, süresi |
+| Güncellemeler                | `github.com` (bu depo)                    | Hiçbir şey; yalnızca sürüm dosyası indirilir  |
 
 - **AI kullanımı widget'ı:** Claude Code kuruluysa `~/.claude/.credentials.json`
   dosyasındaki oturum token'ını **yalnızca okur** ve sadece Anthropic'e, limitlerini
@@ -107,6 +167,8 @@ klasöründe durur. Dışarıya yalnızca şu bağlantılar yapılır:
   yapılmaz.
 - **Bildirimler:** "Bildirimler dock tarzında" açıkken Windows bildirimleri dock'un
   kendi kartlarında gösterilir; içerikleri bilgisayardan çıkmaz.
+- **Pano geçmişi ve raf** (adada, isteğe bağlı): yalnızca bu bilgisayarda tutulur,
+  hiçbir yere gönderilmez. Parola yöneticilerinden kopyalananlar kaydedilmez.
 - **Güncellemeler imzalıdır:** dock yalnızca bu deponun imza anahtarıyla imzalanmış
   sürümleri kurar.
 
@@ -128,16 +190,17 @@ Tauri 2 (Rust) + React + TypeScript + Vite. Plan: [PLAN.md](PLAN.md),
 npm install
 npm run tauri dev      # geliştirme
 npm run lint && npm run format:check
+node --test scripts/*.test.mjs
 cd src-tauri && cargo clippy && cargo test
 ```
 
 ### Yeni sürüm çıkarmak
 
 ```sh
-npm run release 0.3.0
+npm run release 0.5.0
 ```
 
-Sürüm numarasını her yerde değiştirir, commit'ler, `v0.3.0` etiketini gönderir.
+Sürüm numarasını her yerde değiştirir, commit'ler, `v0.5.0` etiketini gönderir.
 GitHub Actions ([release.yml](.github/workflows/release.yml)) kurulum dosyasını
 derleyip imzalar ve Releases'e koyar (~15 dk); kurulu dock'lar `latest.json`
 üzerinden kendini günceller.
