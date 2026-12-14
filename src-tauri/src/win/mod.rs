@@ -2,6 +2,7 @@ pub mod appbar;
 pub mod autohide;
 pub mod broadcast;
 pub mod flyout;
+pub mod island;
 pub mod focus;
 pub mod glass;
 pub mod notify;

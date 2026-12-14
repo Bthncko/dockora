@@ -1,4 +1,5 @@
 import { useState, type DragEvent, type ReactNode } from "react";
+import { moveItem, type Drag, type Over } from "./moveItem";
 import styles from "./Settings.module.css";
 import { t } from "../../lib/i18n";
 
@@ -8,9 +9,6 @@ import { t } from "../../lib/i18n";
 
 export type SortItem = { id: string; label: string; icon?: string | null };
 export type SortList = { key: string; title: string; items: SortItem[]; empty?: string };
-
-type Drag = { id: string; from: string };
-type Over = { list: string; index: number };
 
 export function SortableLists({
   lists,
@@ -51,22 +49,21 @@ export function SortableLists({
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
     if (drag && over) {
-      const next = Object.fromEntries(lists.map((l) => [l.key, l.items.map((i) => i.id)]));
-      const source = next[drag.from];
-      const fromIndex = source.indexOf(drag.id);
-      let toIndex = over.index;
-      if (drag.from === over.list && fromIndex < toIndex) toIndex--;
-      if (!(drag.from === over.list && fromIndex === toIndex)) {
-        source.splice(fromIndex, 1);
-        next[over.list].splice(toIndex, 0, drag.id);
-        onChange(next);
-      }
+      const next = moveItem(
+        Object.fromEntries(lists.map((l) => [l.key, l.items.map((i) => i.id)])),
+        drag,
+        over,
+      );
+      if (next) onChange(next);
     }
     end();
   };
 
   return (
-    <div className={styles.lists} style={{ gridTemplateColumns: `repeat(${lists.length}, minmax(0, 1fr))` }}>
+    <div
+      className={styles.lists}
+      style={{ gridTemplateColumns: `repeat(${lists.length}, minmax(0, 1fr))` }}
+    >
       {lists.map((list) => {
         const indicatorAt = over?.list === list.key ? over.index : -1;
         const indicator = <li key="__indicator" className={styles.dropLine} aria-hidden />;

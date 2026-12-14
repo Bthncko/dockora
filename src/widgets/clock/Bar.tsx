@@ -7,13 +7,18 @@ import type { ClockConfig } from "./index";
 import styles from "./Bar.module.css";
 import { dtf, t } from "../../lib/i18n";
 
-const timeFmt = () => dtf({ hour: "2-digit", minute: "2-digit" });
+const timeFmt = (cycle: ClockConfig["hourCycle"]) =>
+  cycle === "12"
+    ? dtf({ hour: "numeric", minute: "2-digit", hour12: true })
+    : dtf({ hour: "2-digit", minute: "2-digit", ...(cycle === "24" && { hour12: false }) });
 const dateFmt = () =>
   dtf({
     weekday: "short",
     day: "numeric",
     month: "short",
   });
+const numericFmt = () => dtf({ day: "2-digit", month: "2-digit", year: "numeric" });
+const longFmt = () => dtf({ weekday: "long", day: "numeric", month: "long" });
 const fullFmt = () => dtf({ dateStyle: "full", timeStyle: "short" });
 
 /** "Sal 20 Eki": Intl sırası yerele göre değişir, parçalardan kurulur. */
@@ -25,6 +30,12 @@ function shortDate(d: Date) {
   return `${part("weekday")} ${part("day")} ${part("month")}`;
 }
 
+function dateText(d: Date, format: ClockConfig["dateFormat"]) {
+  if (format === "numeric") return numericFmt().format(d);
+  if (format === "long") return longFmt().format(d);
+  return shortDate(d);
+}
+
 /** Bir sonraki dakika (ya da saniye) başına kalan süre: gereğinden sık çizilmez. */
 function msToNext(now: Date, seconds: boolean) {
   const ms = now.getMilliseconds();
@@ -33,6 +44,7 @@ function msToNext(now: Date, seconds: boolean) {
 
 export function ClockBar({ config }: { config: ClockConfig }) {
   const seconds = config.showSeconds;
+  const showDate = config.showDate ?? true;
   const [now, setNow] = useState(() => new Date());
   // Dock görünmezken (tam ekran) saat durur; görününce hemen güncellenir.
   const visible = useDockVisible();
@@ -63,12 +75,12 @@ export function ClockBar({ config }: { config: ClockConfig }) {
       }}
     >
       <span className={styles.top}>
-        <span className={styles.time}>{timeFmt().format(now)}</span>
+        <span className={styles.time}>{timeFmt(config.hourCycle).format(now)}</span>
         {seconds && (
           <span className={styles.seconds}>{String(now.getSeconds()).padStart(2, "0")}</span>
         )}
       </span>
-      <span className={styles.date}>{shortDate(now)}</span>
+      {showDate && <span className={styles.date}>{dateText(now, config.dateFormat)}</span>}
     </Tile>
   );
 }

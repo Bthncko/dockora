@@ -6,7 +6,11 @@
 //! - Parlaklık / ses: kabuğun (explorer) XAML adası penceresi. Tuş yutulduğu
 //!   için ses göstergesi normalde çıkmaz; parlaklık göstergesi Fn tuşuyla
 //!   (bizden bağımsız) çıkar. Parlaklık / ses değişimi bildirildiği anda (ya da
-//!   hemen önce) görünen böyle bir pencere gizlenir.
+//!   hemen önce) görünen böyle bir pencere gizlenir. Aynı sınıfı Alt+Tab,
+//!   Başlat gibi kabuk yüzeyleri de kullandığından yalnızca göstergenin
+//!   biçimindeki pencere sayılır (`looks_like_osd`): odak almayan küçük araç
+//!   penceresi, ekranın alt yarısında ortada (2026-12-13, build 26300: parlaklık
+//!   olayından ~15 ms önce görünüyor).
 //!
 //! Sistem ayarı değişmez; yalnızca ilgili ayar açıkken, belirli bir pencere
 //! belirli bir zaman aralığında görününce `SW_HIDE` uygulanır. Ayar kapanınca
@@ -17,12 +21,15 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use windows::Win32::Foundation::HWND;
+use windows::Win32::Foundation::{HWND, RECT};
+use windows::Win32::Graphics::Gdi::{
+    GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
+};
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CHILDID_SELF, EVENT_OBJECT_SHOW, GA_ROOT, GetAncestor, GetWindowThreadProcessId,
-    IsWindowVisible, OBJID_WINDOW, SW_HIDE, ShowWindow, WINEVENT_OUTOFCONTEXT,
-    WINEVENT_SKIPOWNPROCESS,
+    CHILDID_SELF, EVENT_OBJECT_SHOW, GA_ROOT, GWL_EXSTYLE, GetAncestor, GetWindowLongW,
+    GetWindowRect, GetWindowThreadProcessId, IsWindowVisible, OBJID_WINDOW, SW_HIDE, ShowWindow,
+    WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
 };
 
 /// Göstergenin çıkabileceği süre: işaretten sonra bu kadar boyunca yeni pencere gizlenir.
@@ -110,6 +117,38 @@ fn hide(hwnd: HWND) {
     }
 }
 
+/// Kabuğun ses / parlaklık göstergesi biçiminde mi: odak almayan araç
+/// penceresi, monitörün alt yarısında, yatayda ortada, küçük.
+fn looks_like_osd(hwnd: HWND) -> bool {
+    let ex = unsafe { GetWindowLongW(hwnd, GWL_EXSTYLE) } as u32;
+    let flags = WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0;
+    if ex & flags != flags {
+        return false;
+    }
+    let mut r = RECT::default();
+    let mut info = MONITORINFO {
+        cbSize: size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    unsafe {
+        if GetWindowRect(hwnd, &mut r).is_err()
+            || !GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mut info)
+                .as_bool()
+        {
+            return false;
+        }
+    }
+    let m = info.rcMonitor;
+    osd_shape(r, m)
+}
+
+fn osd_shape(r: RECT, m: RECT) -> bool {
+    let (mw, mh) = (m.right - m.left, m.bottom - m.top);
+    let (w, h) = (r.right - r.left, r.bottom - r.top);
+    let off_center = ((r.left + r.right) - (m.left + m.right)).abs() / 2;
+    w > 0 && h > 0 && w <= mw / 3 && h <= mh / 6 && off_center <= mw / 10 && r.top >= m.top + mh / 2
+}
+
 /// Pencerenin sahibi sürecin exe adı (küçük harf).
 fn exe_of(hwnd: HWND) -> Option<String> {
     let mut pid = 0u32;
@@ -153,6 +192,7 @@ unsafe extern "system" fn on_show(
     }
     let class = super::class_name(hwnd);
     if !SHELL_CLASSES.contains(&class.as_str())
+        || !looks_like_osd(hwnd)
         || !exe_of(hwnd).is_some_and(|e| SHELL_EXES.contains(&e.as_str()))
     {
         return;
@@ -205,5 +245,35 @@ impl Guard {
             }
             _ => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const fn rect(left: i32, top: i32, right: i32, bottom: i32) -> RECT {
+        RECT {
+            left,
+            top,
+            right,
+            bottom,
+        }
+    }
+
+    #[test]
+    fn osd_shape_matches_only_the_small_bottom_center_window() {
+        let m = rect(0, 0, 1920, 1080);
+        // Ölçülen parlaklık göstergesi (125 % ölçek, fiziksel px).
+        assert!(osd_shape(rect(828, 932, 1094, 1009), m));
+        // Alt+Tab: ortada ama büyük.
+        assert!(!osd_shape(rect(160, 300, 1760, 780), m));
+        // Başlat menüsü: alt ortada ama uzun.
+        assert!(!osd_shape(rect(560, 240, 1360, 1000), m));
+        // Köşedeki bildirim.
+        assert!(!osd_shape(rect(1500, 900, 1900, 1000), m));
+        // İkinci monitör (sağda).
+        let m2 = rect(1920, 0, 3840, 1080);
+        assert!(osd_shape(rect(2748, 932, 3014, 1009), m2));
     }
 }

@@ -150,6 +150,99 @@ pub fn spawn(app: &tauri::AppHandle) {
     });
 }
 
+// --- canlı etkinlik (Dynamic Island) --------------------------------------------------
+
+pub const CLAUDE_LIVE_CHANGED: &str = "claude-live://changed";
+/// Kayıt klasörüne bu sıklıkla bakılır (yalnızca dosya zaman damgaları; içerik okunmaz).
+const LIVE_POLL: Duration = Duration::from_secs(2);
+/// Bir kayıt dosyası bu süre içinde yazıldıysa Claude Code çalışıyor sayılır.
+const LIVE_WINDOW_MS: i64 = 8_000;
+/// Proje adı için dosyanın yalnızca son bu kadar baytına bakılır.
+const TAIL: u64 = 32 * 1024;
+
+/// Claude Code şu an çalışıyor mu (adada yengeç).
+#[derive(Debug, Clone, Default, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ClaudeLive {
+    pub working: bool,
+    /// Çalışılan klasörün adı (kaydın `cwd` alanından); bulunamazsa `None`.
+    pub project: Option<String>,
+}
+
+pub type ClaudeLiveService = runner::ServiceHandle<ClaudeLive, Refresh>;
+
+/// Servis kapalı başlar (`services::sync_active`): ada açık ve canlı Claude etkinliği
+/// istenince çalışır; kapalıyken hiç yoklama yapmaz.
+pub fn spawn_live(app: &tauri::AppHandle) {
+    runner::spawn(
+        app,
+        "claude-live",
+        CLAUDE_LIVE_CHANGED,
+        LIVE_POLL,
+        ClaudeLive::default(),
+        |_| {
+            // (dosya, proje adı): proje yalnızca etkin dosya değişince yeniden okunur.
+            let mut cached: Option<(PathBuf, Option<String>)> = None;
+            move |_cmd: Option<Refresh>| {
+                let Some(root) = claude_dir().map(|d| d.join("projects")) else {
+                    return ClaudeLive::default();
+                };
+                let Some((path, at)) = newest_log(&root) else {
+                    return ClaudeLive::default();
+                };
+                if now_ms() - at > LIVE_WINDOW_MS {
+                    return ClaudeLive::default();
+                }
+                if cached.as_ref().is_none_or(|(p, _)| *p != path) {
+                    cached = Some((path.clone(), project_of(&path)));
+                }
+                ClaudeLive {
+                    working: true,
+                    project: cached.as_ref().and_then(|(_, p)| p.clone()),
+                }
+            }
+        },
+    );
+}
+
+/// En son yazılan kayıt dosyası ve zamanı (epoch ms).
+fn newest_log(root: &Path) -> Option<(PathBuf, i64)> {
+    let mut files = Vec::new();
+    collect(root, &mut files, 0);
+    files
+        .into_iter()
+        .filter_map(|p| {
+            let t = fs::metadata(&p).ok()?.modified().ok()?;
+            Some((p, to_ms(t)))
+        })
+        .max_by_key(|(_, t)| *t)
+}
+
+/// Kaydın son baytlarından çalışma klasörünün adı. Mesaj metnine bakılmaz.
+fn project_of(path: &Path) -> Option<String> {
+    let mut f = File::open(path).ok()?;
+    let len = f.metadata().ok()?.len();
+    f.seek(SeekFrom::Start(len.saturating_sub(TAIL))).ok()?;
+    let mut buf = Vec::new();
+    f.take(TAIL).read_to_end(&mut buf).ok()?;
+    project_from_tail(&buf)
+}
+
+fn project_from_tail(tail: &[u8]) -> Option<String> {
+    const KEY: &[u8] = b"\"cwd\":\"";
+    let at = tail.windows(KEY.len()).rposition(|w| w == KEY)? + KEY.len();
+    let rest = &tail[at..];
+    // Kaçışlı JSON dizesi: ters eğik çizgiler `\\` olarak gelir.
+    let mut end = 0;
+    while end < rest.len() && rest[end] != b'"' {
+        end += if rest[end] == b'\\' { 2 } else { 1 };
+    }
+    let raw = std::str::from_utf8(rest.get(..end)?).ok()?;
+    let path = raw.replace("\\\\", "\\").replace("\\/", "/");
+    let name = path.rsplit(['\\', '/']).find(|s| !s.is_empty())?;
+    Some(name.to_string())
+}
+
 /// Claude Code'un klasörü (`CLAUDE_CONFIG_DIR` ya da `~/.claude`).
 fn claude_dir() -> Option<PathBuf> {
     if let Some(dir) = std::env::var_os("CLAUDE_CONFIG_DIR") {
@@ -812,6 +905,21 @@ mod tests {
         let total: f64 = a.models.iter().map(|m| m.share).sum();
         assert!((total - 100.0).abs() < 0.2, "{total}");
         assert_eq!(a.hourly.len(), 3);
+    }
+
+    #[test]
+    fn project_name_from_cwd() {
+        let tail = br#"{"a":1}
+{"type":"user","cwd":"C:\\dev\\task-bar","x":2}
+{"cwd":"C:\\dev\\hera-medical\\","y":3}"#;
+        assert_eq!(project_from_tail(tail).as_deref(), Some("hera-medical"));
+        assert_eq!(
+            project_from_tail(br#"{"cwd":"/home/u/proj"}"#).as_deref(),
+            Some("proj")
+        );
+        assert_eq!(project_from_tail(b"{}"), None);
+        // Kesik satır / tırnaksız son: panik yok.
+        assert_eq!(project_from_tail(br#"{"cwd":"C:\\a"#).as_deref(), Some("a"));
     }
 
     /// Bu makinede (yerel deneme): gerçek kayıtlar okunuyor, süre makul.

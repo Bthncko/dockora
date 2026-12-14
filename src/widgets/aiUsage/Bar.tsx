@@ -2,6 +2,7 @@ import { commands, events } from "../../lib/ipc";
 import { togglePopup } from "../../lib/popup";
 import { useService } from "../../lib/useService";
 import { Meter, Tile } from "../ui";
+import { LK } from "../look";
 import { current, remaining, resetTime, useMinute } from "./format";
 import styles from "./Bar.module.css";
 import { Crab } from "./Crab";
@@ -40,7 +41,7 @@ export function AiUsageBar() {
       })}
       onClick={(e) => togglePopup("aiUsage", e.currentTarget)}
     >
-      <Crab className={styles.icon} />
+      <Crab className={`${styles.icon} ${LK.icon}`} />
       <span className={styles.rows}>
         <Row label={t("Oturum")} limit={session} />
         <Row label={t("Hafta")} limit={weekly} />
@@ -52,7 +53,7 @@ export function AiUsageBar() {
 function Row({ label, limit }: { label: string; limit: ReturnType<typeof current> }) {
   return (
     <span className={styles.row} data-high={limit?.warning || undefined}>
-      <span className={styles.label}>{label}</span>
+      <span className={`${styles.label} ${LK.secondary}`}>{label}</span>
       <Meter value={limit?.percent ?? 0} muted={!limit} className={styles.meter} />
       <span className={styles.value}>{limit ? pct(limit.percent) : "—"}</span>
     </span>

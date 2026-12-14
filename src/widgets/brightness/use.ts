@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { commands, report } from "../../lib/ipc";
+import { usePreview } from "../../lib/preview";
 
 /**
  * Parlaklık (%): açılışta ve `pollMs` aralığıyla okunur (klavyenin parlaklık
  * tuşları da değiştirir; Windows olay vermiyor). `null`: ayarlanamıyor.
  */
 export function useBrightness(pollMs: number) {
-  const [value, setValue] = useState<number | null | undefined>(undefined);
+  const preview = usePreview();
+  const [value, setValue] = useState<number | null | undefined>(preview ? 62 : undefined);
   useEffect(() => {
+    // Önizleme gerçek parlaklığı okumaz / değiştirmez.
+    if (preview) return;
     let alive = true;
     const load = () =>
       commands
@@ -20,7 +24,7 @@ export function useBrightness(pollMs: number) {
       alive = false;
       window.clearInterval(id);
     };
-  }, [pollMs]);
+  }, [pollMs, preview]);
   return [value, setValue] as const;
 }
 

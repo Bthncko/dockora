@@ -93,10 +93,10 @@
 
 /* Sıkışık mod (DockWindow → useCompact): aygıt adı gizli; düğme alanı
    yerinde kalır (tıklayınca yine çıkış / mikrofon paneli). */
-:global(html[data-compact]) .tile {
+:global(:is(html, [data-dock-scope])[data-compact]) .tile {
   width: 112px;
 }
 
-:global(html[data-compact]) .device {
+:global(:is(html, [data-dock-scope])[data-compact]) .device {
   font-size: 0;
 }

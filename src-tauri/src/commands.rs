@@ -30,6 +30,17 @@ pub fn set_dock_expanded(window: WebviewWindow, expanded: bool) -> CmdResult {
     Ok(())
 }
 
+/// "content" genişlikte sayfa çubuğun gerçek genişliğini bildirir (ekran CSS
+/// pikseli, boyut ayarı dahil); Rust pencere bölgesini buna göre daraltır.
+#[tauri::command]
+pub fn dock_content_width(window: WebviewWindow, px: f64) -> CmdResult {
+    let hwnd = window.hwnd().map_err(|e| e.to_string())?;
+    if px.is_finite() && px >= 0.0 {
+        placement::set_content_width(hwnd, (px * placement::scale(hwnd)).ceil() as i32);
+    }
+    Ok(())
+}
+
 /// Windows'un kendi ayar sayfaları (radyo değiştirilemezse yedek yol, bölüm 6.7).
 #[tauri::command]
 pub fn open_system_settings(page: String) -> CmdResult {
@@ -312,22 +323,35 @@ pub fn get_config(config: State<ConfigStore>) -> Config {
 }
 
 #[tauri::command]
-pub fn set_config(app: AppHandle, config: State<ConfigStore>, value: Config) -> CmdResult {
+pub fn set_config(app: AppHandle, config: State<ConfigStore>, mut value: Config) -> CmdResult {
+    // Sürmekte olan "Ekranda dene" biter: kayıt (ya da başka bir ayar) gerçek durumdur.
+    crate::services::dock_trial::end(&app);
     let before = config.get();
+    value.reconcile_magnify(&before);
+    // Geometri değişirse yeniden yerleştirilir; yalnızca gölge payı değişirse bölge yenilenir
+    // (görünüm alanlarını sayfa okur). `dock_changed`: ölçek bloğu için yerleşim yenilendi mi.
+    // Etkin profilin dock bindirmesi yerleşime dahildir (flyout_profiles::effective_config).
+    let eff_before = crate::services::flyout_profiles::effective_config(&before);
+    let eff_after = crate::services::flyout_profiles::effective_config(&value);
+    let dock_changed = placement::Spec::from_dock(&eff_before.theme.dock).geometry()
+        != placement::Spec::from_dock(&eff_after.theme.dock).geometry();
+    crate::services::dock_trial::apply_dock(&app, &eff_after);
     let hide_after = value.hide_windows_taskbar;
     let fx_after = value.minimize_to_dock;
     let notify_after = value.own_notifications;
     let language_after = value.language.clone();
     let auto_hide_after = value.auto_hide.clone();
-    let scale_after = value.theme.ui_scale();
+    let scale_after = eff_after.theme.ui_scale();
     config.update(|c| *c = value).map_err(String::from)?;
-    if before.theme.ui_scale() != scale_after {
+    if eff_before.theme.ui_scale() != scale_after {
         crate::win::placement::set_ui_scale(scale_after);
-        if let Some(dock) = app.get_webview_window("dock")
-            && let Ok(hwnd) = dock.hwnd()
-        {
-            crate::win::appbar::post_reposition(hwnd);
-        }
+    }
+    // Ölçek ya da dock geometrisi (yükseklik, kenar boşluğu, genişlik, ayırma) değişti.
+    if (eff_before.theme.ui_scale() != scale_after || dock_changed)
+        && let Some(dock) = app.get_webview_window("dock")
+        && let Ok(hwnd) = dock.hwnd()
+    {
+        crate::win::appbar::post_reposition(hwnd);
     }
     if before.hide_windows_taskbar != hide_after {
         crate::apply_hide_taskbar(&app, hide_after);
@@ -351,6 +375,24 @@ pub fn set_config(app: AppHandle, config: State<ConfigStore>, value: Config) -> 
         }
     }
     Ok(())
+}
+
+/// "Ekranda dene" (PLAN-DOCK D3): kaydedilmemiş dock ayarını 10 sn gerçek dock'a uygular.
+/// config.json yazılmaz; dönen sayı denemenin süresi (ms).
+#[tauri::command]
+pub fn dock_trial(
+    app: AppHandle,
+    dock: crate::config::DockConfig,
+    layout: crate::config::Layout,
+    widgets: crate::config::Widgets,
+) -> u64 {
+    crate::services::dock_trial::start(&app, dock, layout, widgets)
+}
+
+/// Denemeyi erken bitirir (dock gerçek ayara döner).
+#[tauri::command]
+pub fn dock_trial_end(app: AppHandle) {
+    crate::services::dock_trial::end(&app);
 }
 
 /// Otomatik gizlenme (8.10): imleç dock penceresine girdi / çıktı.
@@ -734,7 +776,7 @@ pub async fn set_power_timeout(kind: String, seconds: u32) -> CmdResult {
     blocking_str(move || battery_settings::set_timeout(&kind, seconds)).await
 }
 
-/// Ayarlar → "Dene": örnek bildirim kartı (seçili sesle; `silent` ise sessiz).
+/// Ayarlar → "Dene": örnek bildirim (kart ya da ada damlası; seçili sesle, `silent` ise sessiz).
 #[tauri::command]
 pub fn notify_test(app: AppHandle, silent: bool) {
     use crate::i18n::{app_name, t};
@@ -744,11 +786,7 @@ pub fn notify_test(app: AppHandle, silent: bool) {
         t("Bildirimler böyle görünür"),
         t("Uygulamaların bildirimleri bu kartlarla gelir. Tıklayınca uygulama açılır."),
     );
-    if silent {
-        notifications::show_card(&app, name, title, body);
-    } else {
-        notifications::show_local(&app, name, title, body);
-    }
+    notifications::show_test(&app, name, title, body, silent);
 }
 
 /// Bildirim kartları penceresi: yığının boyu değişti (0 → gizle).
@@ -763,6 +801,21 @@ pub fn notify_layout(app: AppHandle, width: f64, height: f64) -> CmdResult {
 #[tauri::command]
 pub fn notify_hovered(app: AppHandle) -> bool {
     crate::win::notify::cursor_inside(&app)
+}
+
+/// Ayarlar: son bildirim gönderen uygulamalar (oyun modu izin listesi seçimi için).
+#[tauri::command]
+pub async fn notify_recent_apps() -> CmdResult<Vec<crate::services::notifications::RecentApp>> {
+    tauri::async_runtime::spawn_blocking(crate::services::notifications::recent_apps)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Oyun modu: ada tam ekranda gizliyken bildirim damlası için görünsün (`on`) ya da
+/// damla bitince yeniden gizlensin.
+#[tauri::command]
+pub fn island_peek(on: bool) {
+    crate::win::island::peek(on);
 }
 
 /// Bildirim kartına tıklandı: gönderen uygulamayı öne getir / aç.
@@ -790,7 +843,38 @@ pub fn timer_control(action: String, seconds: Option<u32>) -> CmdResult {
         "pause" => timer::pause(),
         "resume" => timer::resume(),
         "reset" => timer::reset(),
+        "skip" => timer::skip(),
         _ => return Err(format!("bilinmeyen zamanlayıcı eylemi: {action}")),
+    }
+    Ok(())
+}
+
+/// Pomodoro'yu başlatır (süreler dakika).
+#[tauri::command]
+pub fn timer_start_pomodoro(focus_min: u32, break_min: u32) {
+    crate::services::timer::start_pomodoro(focus_min, break_min);
+}
+
+/// Kalan süreye `seconds` ekler.
+#[tauri::command]
+pub fn timer_add(seconds: u32) {
+    crate::services::timer::add(seconds);
+}
+
+#[tauri::command]
+pub fn stopwatch_get() -> crate::services::stopwatch::StopwatchState {
+    crate::services::stopwatch::get()
+}
+
+/// `action`: "start" (başlat / sürdür), "pause", "reset".
+#[tauri::command]
+pub fn stopwatch_control(action: String) -> CmdResult {
+    use crate::services::stopwatch;
+    match action.as_str() {
+        "start" => stopwatch::start(),
+        "pause" => stopwatch::pause(),
+        "reset" => stopwatch::reset(),
+        _ => return Err(format!("bilinmeyen kronometre eylemi: {action}")),
     }
     Ok(())
 }
@@ -901,6 +985,22 @@ pub fn get_ai_usage(
     usage.get()
 }
 
+/// Claude Code şu an çalışıyor mu (ada; `claude-live://changed` ile güncellenir).
+#[tauri::command]
+pub fn get_claude_live(
+    live: State<crate::services::ai_usage::ClaudeLiveService>,
+) -> crate::services::ai_usage::ClaudeLive {
+    live.get()
+}
+
+/// Ada: mikrofon / kamera / ekran yakalama / şarj durumu (`island-live://changed`).
+#[tauri::command]
+pub fn island_live_get(
+    live: State<crate::services::island_live::IslandLiveService>,
+) -> crate::services::island_live::IslandLive {
+    live.get()
+}
+
 /// Panel açıldı: beklemeden yeniden oku (sonuç `ai-usage://changed` ile).
 #[tauri::command]
 pub fn ai_usage_refresh(usage: State<crate::services::ai_usage::AiUsageService>) {
@@ -933,14 +1033,81 @@ pub fn flyout_layout(
     app: AppHandle,
     width: f64,
     height: f64,
+    kind: String,
 ) -> CmdResult<Option<crate::win::flyout::Backdrop>> {
-    Ok(crate::win::flyout::layout(&app, width, height)?)
+    Ok(crate::win::flyout::layout(&app, width, height, &kind)?)
+}
+
+/// Ada kipi: pencere boyu (çerçevenin CSS boyu, zoom öncesi). Yalnızca büyür / yer
+/// değiştirir; görünürlüğü `flyout_island_phase` belirler.
+#[tauri::command]
+pub fn flyout_island_layout(app: AppHandle, width: f64, height: f64, zoom: f64) -> CmdResult {
+    crate::win::island::layout(&app, width, height, zoom)?;
+    Ok(())
+}
+
+/// Ada kipi: hapın evresi (`hidden` | `idle` | `expanded`) ve hedef boyu (CSS piksel,
+/// zoom öncesi): tıklanır bölgeyi ve görünürlüğü ayarlar.
+#[tauri::command]
+pub fn flyout_island_phase(phase: String, width: f64, height: f64, zoom: f64) -> CmdResult {
+    let phase = crate::win::island::Phase::parse(&phase)
+        .ok_or_else(|| format!("bilinmeyen ada evresi: {phase}"))?;
+    crate::win::island::set_phase(phase, width, height, zoom);
+    Ok(())
+}
+
+/// Ada kipi kapandı: bölgeyi kaldırır ve pencereyi gizler.
+#[tauri::command]
+pub fn flyout_island_off(app: AppHandle) -> CmdResult {
+    crate::win::island::off(&app)?;
+    Ok(())
 }
 
 /// Kart sayfası `flyout:show` dinleyicisini kaydetti; bekleyen kart varsa gider.
 #[tauri::command]
 pub fn flyout_ready(app: AppHandle) {
     crate::win::flyout::ready(&app);
+}
+
+/// Ayarlardaki "Ekranda dene": gerçek kart penceresinde örnek kart. Hiçbir şeyi
+/// değiştirmez (ses kartı o anki gerçek seviyeyi okur). Kart kapalıysa `false`.
+/// `kind`: volume | brightness | lockKey | media | status/<sistem olayı türü>.
+#[tauri::command]
+pub fn flyout_test(app: AppHandle, audio: State<AudioService>, kind: String) -> CmdResult<bool> {
+    use crate::win::flyout::{Show, show};
+    let payload = match kind.as_str() {
+        "volume" => {
+            let a = audio.get();
+            Show::Volume {
+                level: a.as_ref().map_or(48, |a| a.volume),
+                muted: a.as_ref().is_some_and(|a| a.muted),
+                device: a.map(|a| a.device).unwrap_or_default(),
+            }
+        }
+        "brightness" => Show::Brightness { level: 60 },
+        "lockKey" => Show::LockKey {
+            key: "caps",
+            on: true,
+        },
+        "media" => Show::Media {
+            trigger: "mediaKey",
+        },
+        // "status/<tür>": sistem olayı hapı (mic, camera, power, ...).
+        other => {
+            let card = other
+                .strip_prefix("status/")
+                .and_then(crate::services::sys_events::sample)
+                .ok_or_else(|| format!("bilinmeyen kart türü: {kind}"))?;
+            return Ok(card.show_now(&app));
+        }
+    };
+    Ok(show(&app, payload, None))
+}
+
+/// Etkin profil ve birleşmiş `flyouts` ayarı (kart sayfası ve ayarlar).
+#[tauri::command]
+pub fn flyout_profile_state(app: AppHandle) -> crate::services::flyout_profiles::State {
+    crate::services::flyout_profiles::current(&app)
 }
 
 #[tauri::command]

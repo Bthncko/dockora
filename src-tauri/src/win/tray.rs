@@ -84,7 +84,7 @@ fn place(
         GetWindowRect(dock_hwnd, &mut dock_rect)?;
         GetWindowRect(overflow, &mut rect)?;
     }
-    let bar = placement::reserved_rect().unwrap_or(dock_rect);
+    let bar = placement::shape_rect().unwrap_or(dock_rect);
     let (w, h) = (rect.right - rect.left, rect.bottom - rect.top);
     let gap = (GAP * scale).round() as i32;
     let margin = (MARGIN * scale).round() as i32;

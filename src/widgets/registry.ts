@@ -17,6 +17,10 @@ import { volumeWidget } from "./volume";
 import { weatherWidget } from "./weather";
 import { worldClockWidget } from "./worldClock";
 import { aiUsageWidget } from "./aiUsage";
+import { installLook } from "./look";
+
+// Araç başına görünüm stil sayfası (look.ts).
+installLook();
 
 // Yeni widget = yeni klasör + buraya bir satır.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

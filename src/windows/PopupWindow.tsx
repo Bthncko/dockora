@@ -10,7 +10,7 @@ import { listen } from "@tauri-apps/api/event";
 import { commands, events, report, type PopupOpen } from "../lib/ipc";
 import { startConfigSync, useConfig } from "../lib/store";
 import { applyTheme, glassAlpha, uiScale } from "../lib/theme";
-import { useService } from "../lib/useService";
+import { useAccentSource, useScheme } from "../lib/themeEnv";
 import { registry } from "../widgets/registry";
 import { PopupCloseProvider } from "../widgets/ui/popupClose";
 import styles from "./PopupWindow.module.css";
@@ -51,7 +51,8 @@ const reducedMotion = () => {
  */
 export function PopupWindow() {
   const config = useConfig();
-  const systemAccent = useService(commands.getSystemAccent, events.accent);
+  const systemAccent = useAccentSource(config?.theme);
+  const scheme = useScheme(config?.theme);
   const [open, setOpen] = useState<PopupOpen | null>(null);
   const [phase, setPhase] = useState<Phase>("pending");
   const [originX, setOriginX] = useState<number | null>(null);
@@ -106,8 +107,8 @@ export function PopupWindow() {
   }, [close]);
 
   useEffect(() => {
-    if (config) applyTheme(config.theme, { systemAccent });
-  }, [config?.theme, systemAccent]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (config) applyTheme(config.theme, { systemAccent, scheme });
+  }, [config?.theme, systemAccent, scheme]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // "radios/wifi": widget + sayfa (bir widget'ın birden çok paneli).
   const [widgetId, page] = open ? open.widgetId.split("/") : [];
@@ -138,7 +139,10 @@ export function PopupWindow() {
             img.src = placed.backdrop;
             await img.decode().catch(() => {});
             if (current.current?.seq !== seq) return;
-            setBackdrop({ image: placed.backdrop, alpha: glassAlpha(theme, placed.luma ?? 0) });
+            setBackdrop({
+              image: placed.backdrop,
+              alpha: glassAlpha(theme, placed.luma ?? 0, scheme),
+            });
           }
           setOriginX(placed.originX);
           setPhase((p) => (p === "pending" ? "open" : p));

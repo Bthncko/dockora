@@ -2,12 +2,13 @@ import styles from "./Crab.module.css";
 
 /**
  * Claude Code maskotu (piksel yengeç). 15x10'luk ızgara, <rect>'lerle; sakin
- * boşta animasyonları Crab.module.css'te (hareket azaltma global.css'ten gelir).
+ * boşta animasyonları Crab.module.css'te; `working`: çalışırken tıkır tıkır (ada) (hareket azaltma global.css'ten gelir).
  */
-export function Crab({ className }: { className?: string }) {
+export function Crab({ className, working }: { className?: string; working?: boolean }) {
   return (
     <svg
       className={`${styles.crab} ${className ?? ""}`}
+      data-working={working || undefined}
       width={20}
       height={13}
       viewBox="0 0 15 10"

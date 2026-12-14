@@ -39,6 +39,8 @@ const MAX_ARTWORK: u64 = 4 * 1024 * 1024;
 pub struct MediaState {
     pub title: String,
     pub artist: String,
+    /// Albüm adı (bilinmiyorsa boş); söz aramasında kullanılır.
+    pub album: String,
     pub artwork: Option<String>,
     pub playing: bool,
     pub can_prev: bool,
@@ -226,10 +228,10 @@ pub fn spawn(app: &AppHandle) {
                 if playing {
                     if playing_app.as_deref() != Some(source_app.as_str()) {
                         playing_app = Some(source_app.clone());
-                        let pause = app.try_state::<ConfigStore>().is_some_and(|c| {
-                            let f = c.get().flyouts;
+                        let pause = app.try_state::<ConfigStore>().is_some() && {
+                            let f = super::flyout_profiles::effective(&app);
                             f.enabled && f.media.pause_others
-                        });
+                        };
                         if pause && let Some(m) = manager.as_ref() {
                             pause_others(&m.manager, &source_app);
                         }
@@ -260,6 +262,10 @@ pub fn spawn(app: &AppHandle) {
                 Some(MediaState {
                     title,
                     artist,
+                    album: props
+                        .AlbumTitle()
+                        .map(|s| s.to_string())
+                        .unwrap_or_default(),
                     artwork: artwork.clone(),
                     playing,
                     can_prev: can(|c| c.IsPreviousEnabled()),

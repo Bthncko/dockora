@@ -1,9 +1,15 @@
 import type { WidgetDefinition } from "../types";
 import { BatteryBar } from "./Bar";
+import { BatteryOptions } from "./Options";
 import { BatteryPopup } from "./Popup";
 import { t } from "../../lib/i18n";
 
-export const batteryWidget: WidgetDefinition<Record<string, never>> = {
+export interface BatteryConfig {
+  showPercent?: boolean;
+  showTimeLeft?: boolean;
+}
+
+export const batteryWidget: WidgetDefinition<BatteryConfig> = {
   id: "battery",
   get name() {
     return t("Pil");
@@ -15,6 +21,7 @@ export const batteryWidget: WidgetDefinition<Record<string, never>> = {
   defaultSection: "right",
   Bar: BatteryBar,
   Popup: BatteryPopup,
+  Options: BatteryOptions,
   popupSize: { width: 320, height: 520 },
-  defaultConfig: {},
+  defaultConfig: { showPercent: true, showTimeLeft: false },
 };

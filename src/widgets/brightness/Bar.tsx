@@ -1,6 +1,7 @@
 import { togglePopup } from "../../lib/popup";
 import { SunIcon } from "../icons";
 import { Tile } from "../ui";
+import { LK } from "../look";
 import { useBrightness, useBrightnessSender } from "./use";
 import styles from "./Bar.module.css";
 import { pct, t } from "../../lib/i18n";
@@ -31,8 +32,8 @@ export function BrightnessBar() {
         send(next);
       }}
     >
-      <SunIcon size={17} />
-      <span className={styles.value}>{pct(value)}</span>
+      <SunIcon size={17} className={LK.icon} />
+      <span className={`${styles.value} ${LK.label}`}>{pct(value)}</span>
     </Tile>
   );
 }

@@ -7,19 +7,25 @@ import type { SysmonConfig } from "./index";
 import styles from "./Bar.module.css";
 import { pct, t } from "../../lib/i18n";
 
+type Metric = "cpu" | "ram" | "net";
+const DEFAULT_METRICS: Metric[] = ["cpu", "ram"];
+
 /** Çubuk karosu (8.4): üç görünümden biri; tıklayınca ayrıntılı panel. */
 export function SysmonBar({ config }: { config: SysmonConfig }) {
   const sys = useService(commands.getSysmon, events.sysmon);
   if (!sys) return null;
   const ram = percent(sys.ramUsed, sys.ramTotal);
   const view = config.view ?? "compact";
+  const metrics = config.metrics?.length ? config.metrics : DEFAULT_METRICS;
+  const has = (m: Metric) => metrics.includes(m);
 
   let body;
-  if (view === "bars") {
+  // Çubuk görünümünde ağ yok; yalnızca ağ seçiliyse yüzde görünümüne düşer.
+  if (view === "bars" && (has("cpu") || has("ram"))) {
     body = (
       <span className={styles.bars}>
-        <Gauge label="CPU" value={sys.cpu} />
-        <Gauge label="RAM" value={ram} />
+        {has("cpu") && <Gauge label="CPU" value={sys.cpu} />}
+        {has("ram") && <Gauge label="RAM" value={ram} />}
       </span>
     );
   } else if (view === "net") {
@@ -30,11 +36,31 @@ export function SysmonBar({ config }: { config: SysmonConfig }) {
       </span>
     );
   } else {
+    const parts = [
+      has("cpu") && (
+        <span key="cpu" data-high={sys.cpu >= HIGH || undefined}>
+          CPU {pct(sys.cpu)}
+        </span>
+      ),
+      has("ram") && (
+        <span key="ram" data-high={ram >= HIGH || undefined}>
+          RAM {pct(ram)}
+        </span>
+      ),
+      has("net") && <span key="net">↓ {rate(sys.netDown)}</span>,
+    ].filter(Boolean);
     body = (
       <span className={styles.compact}>
-        <span data-high={sys.cpu >= HIGH || undefined}>CPU {pct(sys.cpu)}</span>
-        <span className={styles.dot}>·</span>
-        <span data-high={ram >= HIGH || undefined}>RAM {pct(ram)}</span>
+        {parts.flatMap((p, i) =>
+          i === 0
+            ? [p]
+            : [
+                <span key={`d${i}`} className={styles.dot}>
+                  ·
+                </span>,
+                p,
+              ],
+        )}
       </span>
     );
   }

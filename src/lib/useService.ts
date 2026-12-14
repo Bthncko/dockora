@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { PreviewCtx, SERVICE_SAMPLES } from "./preview";
 import { withRetry } from "./retry";
 
 /**
@@ -8,8 +9,11 @@ import { withRetry } from "./retry";
  */
 export function useService<T>(get: () => Promise<T>, event: string): T | undefined {
   const [value, setValue] = useState<T | undefined>(undefined);
+  // Ayarlardaki dock önizlemesi: gerçek servise bağlanma, örnek değeri ver.
+  const preview = useContext(PreviewCtx);
 
   useEffect(() => {
+    if (preview) return;
     let alive = true;
     let gotEvent = false;
     const unlisten = listen<T>(event, (e) => {
@@ -30,5 +34,5 @@ export function useService<T>(get: () => Promise<T>, event: string): T | undefin
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return value;
+  return preview ? (SERVICE_SAMPLES[event] as T | undefined) : value;
 }

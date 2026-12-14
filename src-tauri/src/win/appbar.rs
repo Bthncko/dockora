@@ -143,6 +143,8 @@ fn reregister(hwnd: HWND) {
 /// Uykudan uyanırken Explorer yeniden başlayınca kayıt sessizce kaybolmuş, dock
 /// RDR2'nin üstünde kalmıştı (2026-12-11).
 pub fn tick() {
+    // Dynamic Island: dock kayıtlı olmasa da tam ekranda gizlenir.
+    super::island::tick();
     if !REGISTERED.load(Ordering::SeqCst) {
         return;
     }
@@ -227,7 +229,9 @@ fn sync_work_area(reserved: RECT) {
 /// ama yalnızca 1 px ayrılır (pencereler neredeyse tüm ekranı kullanır). Bu
 /// makinede denendi: sıfır yükseklikli `ABM_SETPOS`'u kabuk yok sayıyor; kaydı
 /// silip yeniden açınca da sonraki `ABM_SETPOS` çalışma alanını güncellemiyor.
-pub fn set_pos(hwnd: HWND, monitor: RECT, thickness: i32) -> Option<RECT> {
+///
+/// `reserve` kapalıysa (`theme.dock.reserve`: pencerelerin üstünde yüzer) aynı 1 px yolu işler.
+pub fn set_pos(hwnd: HWND, monitor: RECT, thickness: i32, reserve: bool) -> Option<RECT> {
     if !REGISTERED.load(Ordering::SeqCst) {
         return None;
     }
@@ -245,14 +249,14 @@ pub fn set_pos(hwnd: HWND, monitor: RECT, thickness: i32) -> Option<RECT> {
     }
     unsafe { SHAppBarMessage(ABM_QUERYPOS, &mut abd) };
     // Sistem yalnızca çıkarma yapar, boyutu korumaz: kalınlığı yeniden ayarla.
-    let reserve = if super::autohide::active() {
+    let reserved = if super::autohide::active() || !reserve {
         1
     } else {
         thickness
     };
     match EDGE {
-        Edge::Bottom => abd.rc.top = abd.rc.bottom - reserve,
-        Edge::Top => abd.rc.bottom = abd.rc.top + reserve,
+        Edge::Bottom => abd.rc.top = abd.rc.bottom - reserved,
+        Edge::Top => abd.rc.bottom = abd.rc.top + reserved,
     }
     unsafe { SHAppBarMessage(ABM_SETPOS, &mut abd) };
     sync_work_area(abd.rc);
@@ -284,7 +288,7 @@ pub fn post_reposition(hwnd: HWND) {
 /// Explorer, Windows çubuğu gizliyken büyütülmüş sıradan pencereleri de tam ekran
 /// sanıp bildirim gönderiyor; dock da arkaya düşüp kayboluyordu. Ön plandaki
 /// pencere gerçekten tüm monitörü kaplamıyorsa bildirimi yok say.
-fn foreground_is_fullscreen() -> bool {
+pub(super) fn foreground_is_fullscreen() -> bool {
     unsafe {
         let fg = GetForegroundWindow();
         if fg.is_invalid() {
@@ -508,6 +512,7 @@ fn enter_fullscreen(hwnd: HWND) {
 /// Bayrağa hiç dokunmadan gizleyip göstermek bu sorunu taşımıyor; AppBar
 /// kaydı ve ayrılan şerit pencere gizliyken de yerinde kalır.
 fn set_fullscreen_z(hwnd: HWND, opening: bool) {
+    super::island::suppress(opening);
     unsafe {
         if opening {
             let _ = ShowWindow(hwnd, SW_HIDE);

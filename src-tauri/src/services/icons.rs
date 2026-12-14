@@ -136,6 +136,29 @@ fn icon_image(item: &IShellItem) -> Option<image::RgbaImage> {
     }
 }
 
+/// Dosyanın küçük resmi (kabuk küçük resmi; yoksa dosya simgesi) → PNG data URL (raf, A6).
+/// Çağıran iş parçacığında COM başlatılmış olmalı.
+pub fn file_thumb(path: &str, px: i32) -> Option<String> {
+    crate::win::com_sta();
+    let item = parse(path)?;
+    unsafe {
+        let factory = item.cast::<IShellItemImageFactory>().ok()?;
+        let bitmap = factory
+            .GetImage(SIZE { cx: px, cy: px }, SIIGBF_BIGGERSIZEOK)
+            .ok()?;
+        let rgba = bitmap_to_rgba(bitmap);
+        let _ = DeleteObject(HGDIOBJ(bitmap.0));
+        let (w, h, pixels) = rgba?;
+        let mut image = image::RgbaImage::from_raw(w, h, pixels)?;
+        if w > px as u32 || h > px as u32 {
+            image = image::DynamicImage::ImageRgba8(image)
+                .resize(px as u32, px as u32, image::imageops::FilterType::Triangle)
+                .to_rgba8();
+        }
+        png_data_url(&image)
+    }
+}
+
 fn png_data_url(image: &image::RgbaImage) -> Option<String> {
     let mut png = Vec::new();
     image

@@ -6,50 +6,32 @@ import {
   report,
   type Backdrop,
   type FlyoutShow,
+  type FlyoutProfileState,
   type FlyoutsConfig,
+  type MediaState,
 } from "../../lib/ipc";
+import type { Rgb } from "../../lib/color";
 import { startConfigSync, useConfig } from "../../lib/store";
-import { applyTheme, glassAlpha, uiScale } from "../../lib/theme";
+import { applyTheme, uiScale } from "../../lib/theme";
+import { useAccentSource, useScheme } from "../../lib/themeEnv";
 import { useService } from "../../lib/useService";
-import { BrightnessCard, LockCard, MediaCard, NextUpCard, VolumeCard } from "./Cards";
+import { FlyoutCard } from "./FlyoutCard";
+import { IslandWindow, type Shown } from "./Island";
+import { islandStyle } from "./islandState";
+import { artAccent } from "./accent";
+import {
+  PAD,
+  anchorOf,
+  fillOf,
+  isLevelKind,
+  motionVars,
+  normStyle,
+  timingOf,
+  widthOf,
+} from "./style";
 import styles from "./Flyout.module.css";
 
 startConfigSync();
-
-/** Kartın her yanındaki boşluk: gölge + kayma payı (pencere buna dahil boyutlanır). */
-const PAD = 24;
-const ENTER_MS = 320;
-/** Yay eğrisinin kendi oturma süresi. */
-const SPRING_MS = 520;
-const EXIT_MS = 240;
-
-const EASING: Record<FlyoutsConfig["easing"], string> = {
-  /** Sönüm 0.82, yanıt 0.32 sn: hafifçe taşıp oturur. */
-  spring:
-    "linear(0, 0.098, 0.297, 0.504, 0.68, 0.811, 0.9, 0.956, 0.988, 1.004, 1.01, 1.011, 1.01, 1.007, 1.005, 1.003, 1.002, 1.001, 1, 1, 1)",
-  linear: "linear",
-  sine: "cubic-bezier(0.37, 0, 0.63, 1)",
-  quad: "cubic-bezier(0.45, 0, 0.55, 1)",
-  cubic: "cubic-bezier(0.65, 0, 0.35, 1)",
-};
-
-type Shown = { data: FlyoutShow; seq: number };
-
-function widthOf(data: FlyoutShow, f: FlyoutsConfig) {
-  switch (data.kind) {
-    case "media":
-      return f.media.compact ? 300 : 348;
-    case "nextUp":
-      return 320;
-    case "lockKey":
-      // Yazı kadar: hap içeriğine göre uzar.
-      return null;
-    case "volume":
-      return 300;
-    case "brightness":
-      return 300;
-  }
-}
 
 /** Kartın görünme süresi; null: kapat düğmesine kadar. */
 function lifeOf(data: FlyoutShow, f: FlyoutsConfig): number | null {
@@ -64,6 +46,8 @@ function lifeOf(data: FlyoutShow, f: FlyoutsConfig): number | null {
       return f.volume.durationMs;
     case "brightness":
       return f.brightness.durationMs;
+    case "status":
+      return f.system.durationMs;
   }
 }
 
@@ -74,19 +58,38 @@ function lifeOf(data: FlyoutShow, f: FlyoutsConfig): number | null {
  */
 export function FlyoutWindow() {
   const config = useConfig();
-  const systemAccent = useService(commands.getSystemAccent, events.accent);
+  const systemAccent = useAccentSource(config?.theme);
+  const scheme = useScheme(config?.theme);
   const [shown, setShown] = useState<Shown | null>(null);
   const [leaving, setLeaving] = useState(false);
   const [hover, setHover] = useState(false);
   const [glass, setGlass] = useState<Backdrop>(null);
   const frame = useRef<HTMLDivElement>(null);
   const seq = useRef(0);
-  const zoom = config ? uiScale(config.theme) : 1;
-  const f = config?.flyouts;
+  // Etkin profille birleşmiş ayar (Rust hesaplar); gelene dek düz ayar.
+  const profile = useService<FlyoutProfileState>(commands.flyoutProfileState, events.flyoutProfile);
+  const f = profile?.flyouts ?? config?.flyouts;
+  const st = normStyle(f?.style ?? ({} as FlyoutsConfig["style"]));
+  const zoom = (config ? uiScale(config.theme) : 1) * st.scale;
+  // Ada kipi: kartlar tek bir hapta (win/island.rs); kapalıyken her şey eskisi gibi.
+  const island = !!f?.enabled && !!f.island?.enabled;
+  // Dolgu "albüm" ise çalan parçanın kapak rengi (ses / parlaklık / kilit çubukları için).
+  const media = useService<MediaState>(commands.getMedia, events.media);
+  const [album, setAlbum] = useState<Rgb | null>(null);
+  const artSrc = st.fill === "album" ? (media?.artwork ?? null) : null;
+  useEffect(() => {
+    let alive = true;
+    artAccent(artSrc).then((c) => alive && setAlbum(c));
+    return () => {
+      alive = false;
+    };
+  }, [artSrc]);
+  // Fare üstündeyken kapanma ayarı kapalıysa üstüne gelmek süreyi durdurmaz.
+  const hold = hover && st.holdOnHover;
 
   useEffect(() => {
-    if (config) applyTheme(config.theme, { systemAccent });
-  }, [config?.theme, systemAccent]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (config) applyTheme(config.theme, { systemAccent, scheme });
+  }, [config?.theme, systemAccent, scheme]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const un = listen<FlyoutShow>(events.flyoutShow, (e) => {
@@ -100,19 +103,16 @@ export function FlyoutWindow() {
     };
   }, []);
 
-  const speed = f ? Math.max(0, f.animationSpeed) : 1;
-  const exitMs = speed > 0 ? Math.round(EXIT_MS / speed) : 0;
-  const enterMs =
-    speed > 0 ? Math.round((f?.easing === "spring" ? SPRING_MS : ENTER_MS) / speed) : 0;
+  const { enterMs, exitMs } = timingOf(f);
 
   // Süre: yeni olay yeniden başlatır, üstündeyken durur.
   const life = shown && f ? lifeOf(shown.data, f) : null;
   const shownSeq = shown?.seq;
   useEffect(() => {
-    if (shownSeq === undefined || life === null || hover) return;
+    if (shownSeq === undefined || life === null || hold) return;
     const id = window.setTimeout(() => setLeaving(true), life);
     return () => window.clearTimeout(id);
-  }, [shownSeq, life, hover]);
+  }, [shownSeq, life, hold]);
 
   // Solma bitince pencere gizlenir.
   useEffect(() => {
@@ -123,10 +123,19 @@ export function FlyoutWindow() {
       setHover(false);
       setGlass(null);
       commands.flyoutHold(false).catch(report("flyout_hold"));
-      commands.flyoutHide().catch(report("flyout_hide"));
+      // Ada kipinde pencere gizlenmez: hap kendiliğinden boşa küçülür.
+      if (!island) commands.flyoutHide().catch(report("flyout_hide"));
     }, exitMs + 20);
     return () => window.clearTimeout(id);
-  }, [leaving, exitMs]);
+  }, [leaving, exitMs, island]);
+
+  // Ada kipi kapanınca (ya da pencere kapanırken) hap bölgesi kalkar, pencere gizlenir.
+  useEffect(() => {
+    if (!island) return;
+    return () => {
+      commands.flyoutIslandOff().catch(report("flyout_island_off"));
+    };
+  }, [island]);
 
   // Ayar flyout'ları kapatırsa açık kart gider.
   const enabled = f?.enabled;
@@ -138,18 +147,18 @@ export function FlyoutWindow() {
 
   useEffect(() => {
     if (shownSeq === undefined) return;
-    commands.flyoutHold(hover).catch(report("flyout_hold"));
-  }, [hover]); // eslint-disable-line react-hooks/exhaustive-deps
+    commands.flyoutHold(hold).catch(report("flyout_hold"));
+  }, [hold]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // İçerik boyu → pencere boyu (tam kutu, CSS px).
   const visible = shown !== null;
   const kind = shown?.data.kind;
   useLayoutEffect(() => {
     const el = frame.current;
-    if (!el) return;
+    if (!el || island) return;
     const send = () =>
       commands
-        .flyoutLayout(el.offsetWidth * zoom, el.offsetHeight * zoom)
+        .flyoutLayout(el.offsetWidth * zoom, el.offsetHeight * zoom, kind!)
         // Yalnızca kart yeni belirirken gelir; sonraki boyutlarda öncekisi kalır.
         .then((g) => g && setGlass(g))
         .catch(report("flyout_layout"));
@@ -157,26 +166,41 @@ export function FlyoutWindow() {
     const ro = new ResizeObserver(send);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [visible, kind, zoom]);
+  }, [visible, kind, zoom, island]);
 
+  if (f && config && island) {
+    return (
+      <IslandWindow
+        shown={shown}
+        leaving={leaving}
+        f={f}
+        st={st}
+        theme={config.theme}
+        fill={fillOf(islandStyle(st), config.theme, systemAccent, album)}
+        zoom={zoom}
+        enterMs={enterMs}
+        exitMs={exitMs}
+        media={media}
+        onHover={setHover}
+        onClose={() => setLeaving(true)}
+      />
+    );
+  }
   if (!shown || !f || !config) return null;
   const { data } = shown;
-  const bottom = f.placement.anchor.startsWith("bottom");
-  const width = widthOf(data, f);
-  const frosted = f.glass && config.theme.glass !== "flat" ? glass : null;
+  const level = isLevelKind(data.kind);
+  // Medya ve sıradaki kartlar hep "apple" şekliyle çizilir (yalnızca köşe, opaklık, dolgu).
+  const preset = level ? st.preset : "apple";
+  const anchor = anchorOf(f, data.kind, st.preset);
+  const width = widthOf(data, f, preset);
+  const frosted = f.glass && config.theme.glass !== "flat" && preset !== "minimal" ? glass : null;
+  const fill = fillOf(st, config.theme, systemAccent, album);
   const vars = {
-    "--fly-enter": `${enterMs}ms`,
-    "--fly-exit": `${exitMs}ms`,
-    "--fly-ease": EASING[f.easing] ?? EASING.cubic,
-    // Yayın taşması çıkışta geri zıplama gibi görünür: kapanış düz hızlanır.
-    "--fly-ease-exit":
-      f.easing === "spring" ? "cubic-bezier(0.4, 0, 0.9, 0.6)" : (EASING[f.easing] ?? EASING.cubic),
-    "--fly-slide": `${bottom ? 14 : -14}px`,
+    ...motionVars(f, st, anchor, enterMs, exitMs),
     padding: PAD,
     width: width === null ? "max-content" : width + PAD * 2,
     zoom,
   } as CSSProperties;
-
   return (
     <div
       ref={frame}
@@ -186,43 +210,16 @@ export function FlyoutWindow() {
       onPointerEnter={() => setHover(true)}
       onPointerLeave={() => setHover(false)}
     >
-      <div
-        className={styles.card}
-        data-solid={!f.glass || undefined}
-        data-frosted={frosted ? "" : undefined}
-        data-kind={data.kind}
-        style={
-          frosted
-            ? ({
-                "--card-image": `url("${frosted.image}")`,
-                "--panel-alpha": glassAlpha(config.theme, frosted.luma).toFixed(3),
-              } as CSSProperties)
-            : undefined
-        }
-      >
-        {data.kind === "media" && (
-          <MediaCard
-            cfg={f.media}
-            albumAccent={f.albumAccent}
-            trigger={data.trigger}
-            aboveMedia={f.volume.aboveMedia}
-            onClose={() => setLeaving(true)}
-          />
-        )}
-        {data.kind === "nextUp" && (
-          <NextUpCard title={data.title} artist={data.artist} art={data.art} />
-        )}
-        {data.kind === "lockKey" && (
-          <LockCard cfg={f.lockKeys} lockKey={data.key} on={data.on} seq={shown.seq} />
-        )}
-        {data.kind === "volume" && (
-          <VolumeCard
-            cfg={f.volume}
-            init={{ level: data.level, muted: data.muted, device: data.device }}
-          />
-        )}
-        {data.kind === "brightness" && <BrightnessCard level={data.level} />}
-      </div>
+      <FlyoutCard
+        data={data}
+        f={f}
+        st={st}
+        theme={config.theme}
+        frosted={frosted}
+        fill={fill}
+        seq={shown.seq}
+        onClose={() => setLeaving(true)}
+      />
     </div>
   );
 }

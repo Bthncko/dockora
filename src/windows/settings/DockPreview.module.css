@@ -1,0 +1,129 @@
+/* Ayarlardaki dock önizlemesi: gerçek dock bileşenleri küçültülmüş (transform) çizilir. */
+
+.stage {
+  position: relative;
+  overflow: hidden;
+  margin: 12px 14px 0;
+  border-radius: 10px;
+  background: #2b3a55 center / cover no-repeat;
+}
+
+.canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+
+/* Dock kabuğu: --bar-* değişkenleri ve data-dock-* öznitelikleri burada (DockWindow :root'ta). */
+.scope {
+  position: relative;
+  font-family: var(--font);
+  color: var(--text);
+}
+
+/* Widget kutusu: dock'taki .widget (DockWindow.module.css) + sürükleme / seçme. */
+.slot {
+  cursor: grab;
+  border-radius: 8px;
+  outline-offset: 2px;
+}
+
+.slot:active {
+  cursor: grabbing;
+}
+
+.slot:focus-visible,
+.slot[data-selected] {
+  outline: 2px solid var(--accent);
+}
+
+.slot[data-dragging] {
+  opacity: 0.35;
+}
+
+/* Boş widget (ör. pil yok): kutu da yok. */
+.slot:not(:has(.inert > *)) {
+  display: none;
+}
+
+/* Widget'ın kendisi: tıklama / odak kapalı (inert), olaylar kutuya düşer. */
+.inert {
+  display: contents;
+}
+
+.inert > * {
+  pointer-events: none;
+}
+
+.section {
+  position: relative;
+  min-width: 28px;
+  border-radius: 8px;
+}
+
+.section[data-over] {
+  outline: 2px dashed color-mix(in srgb, var(--accent) 70%, transparent);
+  outline-offset: 3px;
+}
+
+.empty {
+  align-self: center;
+  width: 30px;
+  height: 30px;
+  border: 1.5px dashed rgba(255, 255, 255, 0.35);
+  border-radius: 8px;
+}
+
+.mark {
+  align-self: center;
+  flex: none;
+  width: 3px;
+  height: 28px;
+  margin: 0 -2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+/* Kullanılmayan widget'lar: buraya sürüklemek dock'tan çıkarır, çipe tıklamak ekler. */
+.tray {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  margin: 10px 14px 0;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1px dashed var(--hairline);
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.tray[data-over] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.trayTitle {
+  margin-right: 4px;
+}
+
+.chip {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--tile);
+  color: var(--text);
+  font: inherit;
+  cursor: grab;
+}
+
+.chip:hover {
+  background: var(--tile-hover);
+}
+
+.chip[data-dragging] {
+  opacity: 0.4;
+}

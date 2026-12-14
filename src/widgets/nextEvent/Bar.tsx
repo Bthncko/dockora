@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { togglePopup } from "../../lib/popup";
+import { sampleEvent, usePreview } from "../../lib/preview";
 import { useConfig } from "../../lib/store";
 import { eventsBetween, useIcsSources } from "../calendar/ics";
 import { CalendarIcon } from "../icons";
 import { Tile } from "../ui";
+import { LK } from "../look";
 import styles from "./Bar.module.css";
 import { dtf, fmtMinutes, t } from "../../lib/i18n";
 
@@ -39,7 +41,8 @@ function when(start: Date, now: Date) {
 /** Sıradaki etkinlik (8.8): saat widget'ının takvim abonelikleri (ICS) okunur. */
 export function NextEventBar() {
   const config = useConfig();
-  const urls = config?.widgets.calendar?.icsUrls ?? NO_URLS;
+  const preview = usePreview();
+  const urls = preview ? NO_URLS : (config?.widgets.calendar?.icsUrls ?? NO_URLS);
   const { sources } = useIcsSources(urls);
   const [now, setNow] = useState(() => new Date());
 
@@ -54,8 +57,9 @@ export function NextEventBar() {
     const at = new Date(minute * 60_000);
     const from = new Date(at.getTime() - 24 * 3600_000);
     const to = new Date(at.getTime() + LOOKAHEAD_DAYS * 24 * 3600_000);
+    if (preview) return sampleEvent(at.getTime());
     return eventsBetween(sources, from, to).find((e) => !e.allDay && e.end > at) ?? null;
-  }, [sources, minute]);
+  }, [sources, minute, preview]);
 
   if (!next) return null;
   const ongoing = next.start <= now;
@@ -79,9 +83,9 @@ export function NextEventBar() {
       aria-label={t("Sıradaki etkinlik: {title}, {status}", { title: next.title, status })}
       onClick={(e) => togglePopup("clock", e.currentTarget)}
     >
-      <CalendarIcon size={16} />
-      <span className={styles.title}>{next.title || t("Etkinlik")}</span>
-      <span className={styles.status}>{status}</span>
+      <CalendarIcon size={16} className={LK.icon} />
+      <span className={`${styles.title} ${LK.label}`}>{next.title || t("Etkinlik")}</span>
+      <span className={`${styles.status} ${LK.secondary}`}>{status}</span>
     </Tile>
   );
 }

@@ -25,15 +25,16 @@ use windows::Win32::UI::Shell::{
     QUNS_BUSY, QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN, SHQueryUserNotificationState,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetCursorPos, GetForegroundWindow, HWND_TOPMOST, IsWindowVisible, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE,
-    SetWindowPos, ShowWindow,
+    GetCursorPos, GetForegroundWindow, HWND_TOPMOST, IsWindowVisible, SW_HIDE, SW_SHOWNOACTIVATE,
+    SWP_NOACTIVATE, SetWindowPos, ShowWindow,
 };
 
 use super::notify::{OFFSET_MAX, Spot, area_in};
 use super::placement;
-use crate::config::ConfigStore;
+use crate::config::{ConfigStore, FlyoutsConfig, NotifyPosition};
 use crate::error::{AppError, AppResult};
 use crate::services::flylog::log;
+use crate::services::flyout_profiles;
 
 pub const LABEL: &str = "flyout";
 pub const FLYOUT_SHOW: &str = "flyout:show";
@@ -74,9 +75,27 @@ pub enum Show {
     Brightness {
         level: u8,
     },
+    /// Sistem olayı hapı (`services/sys_events`): simge + başlık + ayrıntı.
+    Status {
+        /// Tür: `mic`, `camera`, `power`, `bluetooth`, `network`, `keyboardLayout`,
+        /// `screenshot`, `usb`. Sayfada `sys` (`kind` etiket alanı olduğu için).
+        #[serde(rename = "sys")]
+        kind: &'static str,
+        /// Olumlu / etkin durum (mikrofon açık, şarj takılı, bağlandı, internet var...).
+        on: bool,
+        title: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        detail: Option<String>,
+        /// 0–100: küçük seviye çubuğu (pil gibi).
+        #[serde(skip_serializing_if = "Option::is_none")]
+        level: Option<u8>,
+        /// Küçük önizleme resmi (veri URL'si: `data:image/png;base64,...`).
+        #[serde(skip_serializing_if = "Option::is_none")]
+        image: Option<String>,
+    },
 }
 
-fn window(app: &AppHandle) -> AppResult<WebviewWindow> {
+pub(super) fn window(app: &AppHandle) -> AppResult<WebviewWindow> {
     app.get_webview_window(LABEL)
         .ok_or_else(|| AppError::Win32("kart penceresi bulunamadı".into()))
 }
@@ -129,6 +148,7 @@ fn kind_name(p: &Show) -> String {
         Show::LockKey { key, .. } => format!("lockKey/{key}"),
         Show::Volume { .. } => "volume".into(),
         Show::Brightness { .. } => "brightness".into(),
+        Show::Status { kind, .. } => format!("status/{kind}"),
     }
 }
 
@@ -147,6 +167,23 @@ pub fn busy() -> (bool, Option<i32>) {
         ),
         Err(_) => (false, None),
     }
+}
+
+/// Profil kuralları için: (tam ekran uygulama / oyun, sunum modu). Tam ekran =
+/// `QUNS_BUSY` ya da `QUNS_RUNNING_D3D_FULL_SCREEN`; sunum = `QUNS_PRESENTATION_MODE`.
+pub fn quns_flags() -> (bool, bool) {
+    match unsafe { SHQueryUserNotificationState() } {
+        Ok(state) => (
+            matches!(state, QUNS_BUSY | QUNS_RUNNING_D3D_FULL_SCREEN),
+            state == QUNS_PRESENTATION_MODE,
+        ),
+        Err(_) => (false, false),
+    }
+}
+
+/// Öndeki pencerenin exe adı (küçük harf).
+pub fn foreground_exe() -> Option<String> {
+    knockout::foreground().map(|(_, exe)| exe)
 }
 
 /// Özel (exclusive) tam ekran D3D uygulaması önde mi. Bu kipte üstüne çıkan her
@@ -169,11 +206,12 @@ pub fn cards_unsafe() -> bool {
 /// `app_id`: medya kartlarında oturumun uygulaması (uygulama süzgeci için).
 pub fn show(app: &AppHandle, payload: Show, app_id: Option<&str>) -> bool {
     let kind = kind_name(&payload);
-    let Some(store) = app.try_state::<ConfigStore>() else {
+    if app.try_state::<ConfigStore>().is_none() {
         log(&format!("show {kind}: reddedildi (ayar deposu yok)"));
         return false;
-    };
-    let cfg = store.get().flyouts;
+    }
+    // Etkin profilin ayarları (profil yoksa düz `flyouts`).
+    let cfg = flyout_profiles::effective(app);
     if !cfg.enabled {
         log(&format!("show {kind}: reddedildi (flyout kapalı)"));
         return false;
@@ -193,6 +231,7 @@ pub fn show(app: &AppHandle, payload: Show, app_id: Option<&str>) -> bool {
         }
         Show::Volume { .. } => cfg.volume.enabled,
         Show::Brightness { .. } => cfg.brightness.enabled,
+        Show::Status { kind, .. } => cfg.system.enabled(kind),
     };
     if !kind_on {
         log(&format!("show {kind}: reddedildi (tür kapalı)"));
@@ -223,7 +262,8 @@ pub fn show(app: &AppHandle, payload: Show, app_id: Option<&str>) -> bool {
         ));
         return false;
     }
-    if cfg.hide_in_fullscreen {
+    // Ada kipi sürekli görünür kaldığı için tam ekranda her zaman bastırılır.
+    if cfg.hide_in_fullscreen || cfg.island.enabled {
         let (suppress, quns) = busy();
         if suppress {
             log(&format!("show {kind}: reddedildi (busy, QUNS={quns:?})"));
@@ -252,7 +292,7 @@ pub fn show(app: &AppHandle, payload: Show, app_id: Option<&str>) -> bool {
     }
 }
 
-fn monitor_of(mode: &str) -> HMONITOR {
+pub(super) fn monitor_of(mode: &str) -> HMONITOR {
     unsafe {
         let primary = || MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY);
         match mode {
@@ -278,7 +318,7 @@ fn monitor_of(mode: &str) -> HMONITOR {
 }
 
 /// Ekranın dikdörtgeni (fiziksel piksel) ve DPI ölçeği.
-fn monitor_rect(monitor: HMONITOR) -> (RECT, f64) {
+pub(super) fn monitor_rect(monitor: HMONITOR) -> (RECT, f64) {
     let mut info = MONITORINFO {
         cbSize: size_of::<MONITORINFO>() as u32,
         ..Default::default()
@@ -297,7 +337,7 @@ fn monitor_rect(monitor: HMONITOR) -> (RECT, f64) {
 }
 
 /// Sayfadaki kartın çevresindeki gölge payı (CSS piksel; FlyoutWindow → PAD).
-const PAD: f64 = 24.0;
+pub(super) const PAD: f64 = 24.0;
 
 /// Kartın buzlu camı: kart görünmeden hemen önce arkasındaki ekran.
 #[derive(Serialize, Clone)]
@@ -306,32 +346,55 @@ pub struct Backdrop {
     pub luma: f64,
 }
 
+/// Kartın yeri: kendi `placement`'ı, yoksa genel; dikey stilde ses / parlaklık /
+/// kilit kartları varsayılan olarak ekranın sağ kenarının ortasındadır
+/// (`true`: sağ kenar ortası).
+fn placement_for(cfg: &FlyoutsConfig, kind: &str) -> (NotifyPosition, bool) {
+    let own = match kind {
+        "media" => cfg.media.placement.as_ref(),
+        "lockKey" => cfg.lock_keys.placement.as_ref(),
+        "volume" => cfg.volume.placement.as_ref(),
+        "brightness" => cfg.brightness.placement.as_ref(),
+        "status" => cfg.system.placement.as_ref(),
+        _ => None,
+    };
+    match own {
+        Some(p) => (p.clone(), false),
+        None => (
+            cfg.placement.clone(),
+            cfg.style.preset == "vertical" && matches!(kind, "lockKey" | "volume" | "brightness"),
+        ),
+    }
+}
+
 /// `width`/`height`: sayfanın tam içeriği (CSS piksel). 0 → gizle.
+/// `kind`: gösterilen kartın türü (konumu ona göre seçilir).
 /// Her kart gösterilişinde / boyutu değişince sayfa yeniden çağırır.
 /// Kart yeni beliriyorsa arkasının camını döner (görünürken alınmaz: kendisi de
 /// görüntüye girerdi; oyunda alınmaz: ekran okumak oyunu takıltabilir).
-pub fn layout(app: &AppHandle, width: f64, height: f64) -> AppResult<Option<Backdrop>> {
+pub fn layout(app: &AppHandle, width: f64, height: f64, kind: &str) -> AppResult<Option<Backdrop>> {
     let hwnd = window(app)?.hwnd()?;
+    // Ada kipinden dönüş: kalan bölgeyi kaldır (pencere aşağıda yeniden gösterilir).
+    super::island::leave(hwnd, false);
     if width <= 0.0 || height <= 0.0 {
         unsafe {
             let _ = ShowWindow(hwnd, SW_HIDE);
         }
         return Ok(None);
     }
-    let cfg = app
-        .try_state::<ConfigStore>()
-        .map(|c| c.get().flyouts)
-        .unwrap_or_default();
+    let cfg = flyout_profiles::effective(app);
     let (monitor, dpi) = monitor_rect(monitor_of(&cfg.monitor));
     let px = |v: f64| (v.clamp(0.0, OFFSET_MAX) * dpi).round() as i32;
-    let spot = Spot::parse(
-        &cfg.placement.anchor,
-        px(cfg.placement.x),
-        px(cfg.placement.y),
-    );
+    let (place, right_middle) = placement_for(&cfg, kind);
+    let spot = Spot::parse(&place.anchor, px(place.x), px(place.y));
     let w = (width * dpi).round() as i32;
     let h = (height * dpi).round() as i32;
-    let (x, y) = spot.origin(area_in(monitor), w, h);
+    let area = area_in(monitor);
+    let (x, y) = if right_middle {
+        (area.right - w, area.top + (area.bottom - area.top - h) / 2)
+    } else {
+        spot.origin(area, w, h)
+    };
     let appearing = !unsafe { IsWindowVisible(hwnd) }.as_bool();
     let backdrop = if appearing && cfg.glass && !busy().0 {
         let pad = (PAD * placement::ui_scale() * dpi).round() as i32;
@@ -357,6 +420,10 @@ pub fn layout(app: &AppHandle, width: f64, height: f64) -> AppResult<Option<Back
 
 pub fn hide(app: &AppHandle) -> AppResult<()> {
     HELD.store(false, Ordering::SeqCst);
+    // Ada kipinde pencere hiç gizlenmez: hap boşta kalır (sayfa küçültür).
+    if super::island::active() {
+        return Ok(());
+    }
     let hwnd = window(app)?.hwnd()?;
     unsafe {
         let _ = ShowWindow(hwnd, SW_HIDE);
@@ -398,6 +465,38 @@ mod tests {
         })
         .unwrap();
         assert_eq!(v["trigger"], "mediaKey");
+        let v = serde_json::to_value(Show::Status {
+            kind: "keyboardLayout",
+            on: true,
+            title: "Giriş dili değişti".into(),
+            detail: Some("TR".into()),
+            level: None,
+            image: None,
+        })
+        .unwrap();
+        assert_eq!(
+            (v["kind"].as_str(), v["sys"].as_str()),
+            (Some("status"), Some("keyboardLayout"))
+        );
+        assert_eq!(v["detail"], "TR");
+        assert!(v.get("level").is_none() && v.get("image").is_none());
+    }
+
+    #[test]
+    fn placement_per_card_and_vertical_default() {
+        let mut c = FlyoutsConfig::default();
+        assert_eq!(placement_for(&c, "volume"), (c.placement.clone(), false));
+        c.style.preset = "vertical".into();
+        assert!(placement_for(&c, "volume").1);
+        assert!(!placement_for(&c, "media").1);
+        assert_eq!(placement_for(&c, "status"), (c.placement.clone(), false));
+        let own = NotifyPosition {
+            anchor: "topLeft".into(),
+            x: 5.0,
+            y: 6.0,
+        };
+        c.volume.placement = Some(own.clone());
+        assert_eq!(placement_for(&c, "volume"), (own, false));
     }
 }
 

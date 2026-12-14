@@ -37,29 +37,69 @@
 }
 
 @keyframes shuffle {
-  0%, 62%, 100% { transform: translate(0, 0); }
-  66% { transform: translate(-1px, 0); }
-  72% { transform: translate(-1px, -1px); }
-  76% { transform: translate(-1px, 0); }
-  86% { transform: translate(1px, 0); }
-  92% { transform: translate(0, 0); }
+  0%,
+  62%,
+  100% {
+    transform: translate(0, 0);
+  }
+  66% {
+    transform: translate(-1px, 0);
+  }
+  72% {
+    transform: translate(-1px, -1px);
+  }
+  76% {
+    transform: translate(-1px, 0);
+  }
+  86% {
+    transform: translate(1px, 0);
+  }
+  92% {
+    transform: translate(0, 0);
+  }
 }
 
 @keyframes blink {
-  0%, 92%, 100% { transform: scaleY(1); }
-  95% { transform: scaleY(0.15); }
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.15);
+  }
 }
 
 @keyframes snap {
-  0%, 20%, 28%, 100% { transform: translateY(0); }
-  22%, 26% { transform: translateY(-1px); }
-  24% { transform: translateY(-1px); }
+  0%,
+  20%,
+  28%,
+  100% {
+    transform: translateY(0);
+  }
+  22%,
+  26% {
+    transform: translateY(-1px);
+  }
+  24% {
+    transform: translateY(-1px);
+  }
 }
 
 @keyframes scuttle {
-  0%, 62%, 100% { transform: scaleX(1); }
-  66%, 76% { transform: scaleX(0.9); }
-  70%, 80% { transform: scaleX(1); }
+  0%,
+  62%,
+  100% {
+    transform: scaleX(1);
+  }
+  66%,
+  76% {
+    transform: scaleX(0.9);
+  }
+  70%,
+  80% {
+    transform: scaleX(1);
+  }
 }
 
 /* Üzerine gelince biraz daha hareketli. */
@@ -76,12 +116,61 @@
 }
 
 @keyframes wiggle {
-  0%, 100% { transform: rotate(0) translateY(0); }
-  25% { transform: rotate(-4deg) translateY(-1px); }
-  75% { transform: rotate(4deg) translateY(-1px); }
+  0%,
+  100% {
+    transform: rotate(0) translateY(0);
+  }
+  25% {
+    transform: rotate(-4deg) translateY(-1px);
+  }
+  75% {
+    transform: rotate(4deg) translateY(-1px);
+  }
 }
 
 @keyframes snapFast {
-  0%, 60%, 100% { transform: translateY(0); }
-  30% { transform: translateY(-1px); }
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+  }
+  30% {
+    transform: translateY(-1px);
+  }
+}
+
+/* Çalışıyor (Dynamic Island canlı etkinliği): bacaklar hızlı, kıskaçlar tıkırdar, gövde zıplar. */
+.crab[data-working] {
+  animation: working 0.46s ease-in-out infinite;
+}
+
+.crab[data-working] .legs {
+  animation: scuttleFast 0.23s steps(1, end) infinite;
+}
+
+.crab[data-working] .pincer {
+  animation: snapFast 0.5s infinite;
+}
+
+.crab[data-working] .eyes {
+  animation: none;
+}
+
+@keyframes working {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1px);
+  }
+}
+
+@keyframes scuttleFast {
+  0% {
+    transform: scaleX(1);
+  }
+  50% {
+    transform: scaleX(0.86);
+  }
 }

@@ -18,7 +18,7 @@ use std::sync::{Mutex, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use tauri::{AppHandle, Manager as _};
+use tauri::AppHandle;
 use windows::Win32::Foundation::{HANDLE, HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
 use windows::Win32::Media::Audio::{eMultimedia, eRender};
@@ -56,7 +56,7 @@ use windows_registry::CURRENT_USER;
 use super::audio_devices;
 use super::flylog::log;
 use super::media;
-use crate::config::{Config, ConfigStore};
+use crate::config::Config;
 use crate::win::flyout::{self, Show};
 use crate::win::osd_guard::{self, Guard, Kind};
 
@@ -154,9 +154,14 @@ pub fn track_changed(
     );
 }
 
-/// Config değişince kanca / yutma ayarları güncellenir.
+/// Config değişince kanca / yutma ayarları güncellenir (etkin profil uygulanmış hâliyle).
 pub fn sync(config: &Config) {
-    let f = &config.flyouts;
+    apply(&super::flyout_profiles::resolve_now(&config.flyouts).flyouts);
+    super::flyout_profiles::poke();
+}
+
+/// Etkin ayara göre kanca / yutma / sistem olayı algılayıcıları; profil değişince de çağrılır.
+pub fn apply(f: &crate::config::FlyoutsConfig) {
     SWALLOW_MEDIA.store(f.enabled && f.media.enabled, Ordering::SeqCst);
     SWALLOW_VOLUME.store(f.enabled && f.volume.enabled, Ordering::SeqCst);
     let l = &f.lock_keys;
@@ -166,12 +171,12 @@ pub fn sync(config: &Config) {
         | (u8::from(on && l.scroll) << 2)
         | (u8::from(on && l.insert) << 3);
     LOCK_MASK.store(mask, Ordering::SeqCst);
-    // Parlaklık / ses: Windows'un kendi göstergesinin bu sürümde ayrı penceresi
-    // yok (kabuk doğrudan çiziyor), gizlenemez; sınıf tahminiyle Alt+Tab gibi
-    // ilgisiz kabuk pencerelerini gizleme riski olduğu için kapalı. Ses tuşları
-    // zaten yutulduğu için Windows'un ses göstergesi çıkmaz.
-    osd_guard::set_wanted(mask != 0, false, false);
+    // Parlaklık: kartımız açıksa Windows'un göstergesi gizlenir (biçimine göre,
+    // `osd_guard::looks_like_osd`). Ses tuşları zaten yutulduğu için Windows'un
+    // ses göstergesi çıkmaz.
+    osd_guard::set_wanted(mask != 0, f.enabled && f.brightness.enabled, false);
     WANT_HOOK.store(f.enabled, Ordering::SeqCst);
+    super::sys_events::sync(f);
     log(&format!(
         "sync: enabled={} media={} volume={} kilit maskesi={mask:#06b}",
         f.enabled, f.media.enabled, f.volume.enabled
@@ -223,6 +228,7 @@ pub fn spawn(app: &AppHandle) {
     let _ = thread::Builder::new()
         .name("flyout-touchpad".into())
         .spawn(move || watch_touchpad(&handle));
+    super::sys_events::spawn(app);
 }
 
 // --- dokunmatik yüzey ---------------------------------------------------------
@@ -651,9 +657,7 @@ fn worker(app: AppHandle, rx: mpsc::Receiver<Event>) {
 }
 
 fn config(app: &AppHandle) -> crate::config::FlyoutsConfig {
-    app.try_state::<ConfigStore>()
-        .map(|c| c.get().flyouts)
-        .unwrap_or_default()
+    super::flyout_profiles::effective(app)
 }
 
 /// `false`: işlem yapılamadı, tuş Windows'a verilsin.
@@ -858,8 +862,10 @@ fn handle_brightness(app: &AppHandle, level: u8) {
         LAST_BRIGHTNESS.store(u32::from(level), Ordering::SeqCst);
         return;
     }
-    // Aynı değer tekrar gelirse (ya da ilk bildirim aynıysa) kart çıkmaz.
-    if LAST_BRIGHTNESS.swap(u32::from(level), Ordering::SeqCst) == u32::from(level) {
+    // Kayıt anındaki ilk bildirim yalnızca başlangıç değeridir; aynı değer
+    // tekrar gelirse de kart çıkmaz.
+    let prev = LAST_BRIGHTNESS.swap(u32::from(level), Ordering::SeqCst);
+    if prev == u32::MAX || prev == u32::from(level) {
         return;
     }
     flyout::show(app, Show::Brightness { level }, None);

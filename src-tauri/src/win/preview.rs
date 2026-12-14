@@ -286,7 +286,7 @@ pub fn layout(
 
     let mut dock_rect = RECT::default();
     unsafe { GetWindowRect(dock_hwnd, &mut dock_rect)? };
-    let bar = placement::reserved_rect().unwrap_or(dock_rect);
+    let bar = placement::shape_rect().unwrap_or(dock_rect);
     let pad = (SHADOW_PAD * scale).round() as i32;
     let w = (width * scale).round() as i32 + 2 * pad;
     let h = (height * scale).round() as i32 + 2 * pad;

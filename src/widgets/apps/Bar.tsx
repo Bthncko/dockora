@@ -2,6 +2,7 @@ import { memo, useEffect, useRef, useState, type CSSProperties } from "react";
 import { createMagnifier, type Magnifier } from "../../lib/magnify";
 import { useReducedMotion } from "../../lib/motion";
 import { commands, events, report, type AppItem } from "../../lib/ipc";
+import { SAMPLE_APPS, usePreview } from "../../lib/preview";
 import { useService } from "../../lib/useService";
 import { Divider } from "../ui";
 import type { AppsConfig } from "./index";
@@ -9,8 +10,9 @@ import styles from "./Bar.module.css";
 import { useFileDrop } from "./useFileDrop";
 import { useReorder } from "./useReorder";
 
-const ICON = 40; // tokens.css → --icon-size
-const GAP = 6; // tokens.css → --icon-gap
+/** tokens.css varsayılanları; geçerli değerler lib/theme.ts'in yazdığı --icon-size / --icon-gap. */
+const DEFAULT_ICON = 40;
+const DEFAULT_GAP = 6;
 /** Çok uygulama açıkken ikonlar en çok bu boya kadar küçülür (7.8). */
 const MIN_ICON = 24;
 /** Başlatma zıplaması en çok bu kadar sürer (pencere gelmese de). */
@@ -85,12 +87,43 @@ function useLaunching() {
   return [launching, start] as const;
 }
 
+function readPx(name: string, fallback: number) {
+  const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
+  return Number.isFinite(v) ? v : fallback;
+}
+
+/** Temanın simge boyutu ve aralığı (CSS değişkenleri); tema değişince güncellenir. */
+function useIconMetrics() {
+  const read = () => ({
+    icon: readPx("--icon-size", DEFAULT_ICON),
+    gap: readPx("--icon-gap", DEFAULT_GAP),
+  });
+  const [metrics, setMetrics] = useState(read);
+  useEffect(() => {
+    const update = () =>
+      setMetrics((m) => {
+        const next = read();
+        return next.icon === m.icon && next.gap === m.gap ? m : next;
+      });
+    update();
+    const mo = new MutationObserver(update);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
+    return () => mo.disconnect();
+  }, []);
+  return metrics;
+}
+
 /**
  * Bölümde kalan yere sığacak ikon boyu (7.8): bölümün genişliğinden diğer
  * widget'lar çıkarılır, ikonlar sığmazsa `MIN_ICON`'a kadar küçülür. O da
  * yetmezse `room` (kalan genişlik) ile grup kaydırılabilir yapılır.
  */
-function useIconSize(group: React.RefObject<HTMLDivElement | null>, count: number) {
+function useIconSize(
+  group: React.RefObject<HTMLDivElement | null>,
+  count: number,
+  ICON: number,
+  GAP: number,
+) {
   const [fit, setFit] = useState({ size: ICON, room: Infinity });
   useEffect(() => {
     const widget = group.current?.parentElement; // DockWindow → .widget
@@ -113,13 +146,39 @@ function useIconSize(group: React.RefObject<HTMLDivElement | null>, count: numbe
     ro.observe(section);
     for (const c of section.children) if (c !== widget) ro.observe(c);
     return () => ro.disconnect();
-  }, [group, count]);
+  }, [group, count, ICON, GAP]);
   return fit;
 }
 
 const noPreview = () => Promise.resolve(null);
 
 export function AppsBar({ config }: { config: AppsConfig }) {
+  return usePreview() ? <AppsPreview /> : <AppsLive config={config} />;
+}
+
+/** Ayarlardaki önizleme: komut göndermeyen, örnek uygulamalı basit satır (simge boyutu / aralığı gerçek). */
+function AppsPreview() {
+  return (
+    <div className={styles.group}>
+      {SAMPLE_APPS.map((app) => (
+        <div key={app.id} className={styles.slot}>
+          <div className={styles.pop}>
+            <div className={styles.lift}>
+              <span className={styles.icon}>
+                <span className={styles.fallback}>{initial(app.name)}</span>
+              </span>
+            </div>
+          </div>
+          {app.windows.length > 0 && (
+            <span className={styles.indicator} data-focused={app.focused || undefined} />
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function AppsLive({ config }: { config: AppsConfig }) {
   const apps = useService(commands.getApps, events.apps) ?? NO_APPS;
   // Önizlemesi açık uygulama (8.3): o sırada isim balonları gizli.
   const previewing = useService<string | null>(noPreview, events.previewState) ?? null;
@@ -134,7 +193,8 @@ export function AppsBar({ config }: { config: AppsConfig }) {
   const shown = order ? sortPinned(entries, order) : entries;
   const pinnedIds = shown.filter((e) => e.app.pinned && !e.leaving).map((e) => e.app.id);
   const count = entries.filter((e) => !e.leaving).length;
-  const { size: icon, room } = useIconSize(groupRef, count);
+  const { icon: ICON, gap: GAP } = useIconMetrics();
+  const { size: icon, room } = useIconSize(groupRef, count, ICON, GAP);
   // En küçük boyda da sığmıyor: grup kayar (büyüyen ikonlar kırpılacağı için büyütme kapalı).
   const scrolling = count * (icon + GAP) - GAP > room;
   // Animasyon efektleri kapalıysa büyütme de kapalı (7.7).
@@ -163,7 +223,7 @@ export function AppsBar({ config }: { config: AppsConfig }) {
       m.destroy();
       magnifier.current = null;
     };
-  }, [magnify, icon]);
+  }, [magnify, icon, GAP]);
 
   // Liste değişince büyütücüye yeni ikon kutularını ver (kaybolanlar hariç).
   const key = shown.map((e) => `${e.app.id}${e.leaving ? "-" : ""}`).join("|");
@@ -208,7 +268,7 @@ export function AppsBar({ config }: { config: AppsConfig }) {
       window.removeEventListener("resize", send);
       group.removeEventListener("pointerenter", send);
     };
-  }, [idsKey, icon]);
+  }, [idsKey, icon, GAP]);
 
   // Sabitlenenler ile yalnızca açık olanlar arasında ayraç: ilk sabitlenmemiş ikon.
   const firstUnpinned = shown.findIndex((e) => !e.app.pinned && !e.leaving);

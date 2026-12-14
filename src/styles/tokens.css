@@ -20,6 +20,9 @@
   --icon-gap: 6px; /* widgets/apps/Bar.tsx → GAP ile aynı */
   --group-gap: 8px;
   --magnify-pad: 44px;
+  --bar-x: 0px; /* dar dock: çubuğun pencere içindeki soldan yeri (DockWindow yazar) */
+  --win-w: 100vw; /* dar dock: pencere genişliği */
+  --row-align: flex-start; /* bölüm içeriğinin dikey hizası (simge boyutu 40 değilse center) */
 
   /* Yüzeyler */
   --glass-tint: 18 20 28; /* rgb üçlüsü */
@@ -44,6 +47,7 @@
   --surface-edge: inset 0 1px 0 var(--glass-highlight), inset 0 0 0 1px var(--glass-border);
   --panel-inset: rgba(255, 255, 255, 0.045);
   --hairline: rgba(255, 255, 255, 0.07);
+  --separator: rgba(255, 255, 255, 0.18);
 
   /* Metin */
   --text: rgba(255, 255, 255, 0.94);
@@ -105,4 +109,44 @@
 :root[data-glass="flat"] {
   --surface-bg: var(--panel-glass);
   --surface-edge: inset 0 0 0 1px var(--glass-border);
+}
+
+/* Açık takım (theme.mode; lib/theme.ts → data-scheme): açık cam, koyu yazı. Dock, göstergeler,
+   paneller ve bildirimler aynı değişkenleri kullanır. Koyu takım (varsayılan) yukarıdaki
+   :root; burada yalnızca değişenler yazılır. Dock önizlemesi de kapsamında aynısını alır. */
+:is(:root, [data-dock-scope])[data-scheme="light"] {
+  --glass-tint: 247 248 251;
+  --glass-border: rgba(0, 0, 0, 0.1);
+  --glass-highlight: rgba(255, 255, 255, 0.75);
+  --tile: rgba(0, 0, 0, 0.05);
+  --tile-hover: rgba(0, 0, 0, 0.09);
+  --tile-press: rgba(0, 0, 0, 0.13);
+  --panel: rgba(250, 251, 253, 0.98);
+  --surface-bg:
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 140px),
+    var(--panel-glass);
+  --panel-inset: rgba(0, 0, 0, 0.04);
+  --hairline: rgba(0, 0, 0, 0.09);
+  --separator: rgba(0, 0, 0, 0.16);
+  --text: rgba(14, 18, 26, 0.94);
+  --text-2: rgba(14, 18, 26, 0.76);
+  --text-3: rgba(14, 18, 26, 0.58);
+  --danger: #d6372f;
+  --ok: #1c9a57;
+  --warn: #b86e00;
+  --shadow-bar: 0 2px 8px rgba(20, 24, 40, 0.18);
+  --shadow-panel: 0 12px 32px rgba(20, 24, 40, 0.22), 0 2px 6px rgba(20, 24, 40, 0.14);
+  --field: rgba(0, 0, 0, 0.07);
+  --icon-hover: rgba(0, 0, 0, 0.08);
+  --icon-shadow: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.25));
+  --tile-dark: rgba(0, 0, 0, 0.12);
+  --tooltip: rgb(var(--glass-tint) / 0.96);
+}
+
+/* macOS açık cam: açık takımda daha parlak, neredeyse saydam zemin ve beyaz kenar. */
+:is(:root, [data-dock-scope])[data-scheme="light"][data-dock-preset="macos"] {
+  --glass-tint: 255 255 255;
+  --glass-border: rgba(255, 255, 255, 0.55);
+  --glass-highlight: rgba(255, 255, 255, 0.9);
+  --shadow-bar: 0 6px 22px rgba(20, 24, 40, 0.22);
 }

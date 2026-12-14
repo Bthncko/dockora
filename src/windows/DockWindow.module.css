@@ -33,6 +33,19 @@
   bottom: var(--bar-gap-edge);
 }
 
+/* Dar dock (theme.dock.width = "content" ya da yüzde): çubuk ortalı, genişliği
+   lib/theme.ts → --bar-width. "content"ta sütunlar içeriğe göre (simetri yok). */
+:is(:root, [data-dock-scope])[data-dock-width] .bar {
+  left: 50%;
+  right: auto;
+  width: var(--bar-width);
+  translate: -50% 0;
+}
+
+:is(:root, [data-dock-scope])[data-dock-width="content"] .bar {
+  grid-template-columns: auto auto auto;
+}
+
 /* --- hareket (7.7) -------------------------------------------------------- */
 
 /* Dock açılışı: alttan kayarak belirir. */
@@ -114,6 +127,13 @@
     calc(var(--bar-visual) + var(--bar-gap-edge) - var(--bar-height));
 }
 
+/* Dar dock: görüntü pencere genişliğinde, çubuğun ekrandaki yerine kaydırılır
+   (DockWindow → useReportBarBox). */
+:is(:root, [data-dock-scope])[data-dock-width] .backdrop {
+  background-size: var(--win-w, 100vw) var(--bar-height);
+  background-position-x: calc(-1 * var(--bar-x, 0px));
+}
+
 .backdropEnter {
   animation: fade var(--t-slow) ease;
 }
@@ -185,7 +205,7 @@
 
 .section {
   display: flex;
-  align-items: flex-start;
+  align-items: var(--row-align);
   gap: 12px;
   min-width: 0;
 }
@@ -200,4 +220,78 @@
 
 .right {
   justify-content: flex-end;
+}
+
+/* --- dock görünümü (theme.dock; lib/theme.ts öznitelikleri yazar) ---------- */
+
+/* Zemin: düz renk / geçiş / duvar kâğıdı rengi. Düz ve geçişte duvar kâğıdı
+   görüntüsü ve doku yok, katman opak. */
+:is(:root, [data-dock-scope])[data-dock-bg="solid"] .backdrop,
+:is(:root, [data-dock-scope])[data-dock-bg="gradient"] .backdrop {
+  display: none;
+}
+
+:is(:root, [data-dock-scope])[data-dock-bg] .tint {
+  background: var(--dock-bg);
+}
+
+:is(:root, [data-dock-scope])[data-dock-bg="solid"] .fill,
+:is(:root, [data-dock-scope])[data-dock-bg="gradient"] .fill {
+  opacity: 1;
+}
+
+:is(:root, [data-dock-scope])[data-dock-bg="solid"] .noise,
+:is(:root, [data-dock-scope])[data-dock-bg="gradient"] .noise {
+  display: none;
+}
+
+/* Kenarlık: hairline varsayılan (.glass::after); yok ya da vurgu parıltısı. */
+:is(:root, [data-dock-scope])[data-dock-border="none"] .glass::after {
+  box-shadow: none;
+}
+
+:is(:root, [data-dock-scope])[data-dock-border="glow"] .glass::after {
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    inset 0 0 0 1px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+:is(:root, [data-dock-scope])[data-dock-border="glow"] .bar {
+  box-shadow:
+    var(--shadow-bar),
+    0 0 14px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+/* Minimal: zemin neredeyse yok (yalnızca cam zeminde). */
+:is(:root, [data-dock-scope])[data-dock-preset="minimal"]:not([data-glass="flat"]):not(
+    [data-dock-bg]
+  )
+  .fill {
+  opacity: calc(var(--glass-opacity) * 0.3);
+}
+
+/* Zeminsiz: cam, kenarlık ve gölge yok; yalnızca araçlar (hiçbir ayar bunu geri getirmez). */
+:is(:root, [data-dock-scope])[data-dock-bg="transparent"] .glass {
+  display: none;
+}
+
+:is(:root, [data-dock-scope])[data-dock-bg="transparent"] .bar {
+  box-shadow: none;
+}
+
+/* Ayırıcılar: bir önceki dolu widget'tan sonra gelen widget'ın solunda ince çizgi. */
+:is(:root, [data-dock-scope])[data-dock-sep] .widget:not(:empty) ~ .widget:not(:empty) {
+  position: relative;
+}
+
+:is(:root, [data-dock-scope])[data-dock-sep] .widget:not(:empty) ~ .widget:not(:empty)::before {
+  content: "";
+  position: absolute;
+  left: calc(-6px - 0.5px);
+  top: 50%;
+  width: 1px;
+  height: 24px;
+  translate: 0 -50%;
+  background: var(--separator);
+  pointer-events: none;
 }

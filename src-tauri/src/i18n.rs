@@ -45,6 +45,37 @@ pub fn t(tr: &'static str) -> &'static str {
     if english() { en(tr) } else { tr }
 }
 
+/// Sistem olayı kartının başlığı (`services/sys_events`). `on`: mikrofon açık,
+/// kamera kullanımda, şarj takılı, aygıt bağlı, internet var, depolama takılı.
+pub fn status_title(kind: &str, on: bool) -> &'static str {
+    t(match (kind, on) {
+        ("mic", true) => "Mikrofon açık",
+        ("mic", false) => "Mikrofon kapalı",
+        ("camera", true) => "Kamera kullanımda",
+        ("camera", false) => "Kamera kapandı",
+        ("power", true) => "Şarj takıldı",
+        ("power", false) => "Şarj çıkarıldı",
+        ("bluetooth", true) => "Bluetooth bağlandı",
+        ("bluetooth", false) => "Bluetooth ayrıldı",
+        ("network", true) => "İnternet geri geldi",
+        ("network", false) => "İnternet koptu",
+        ("keyboardLayout", _) => "Giriş dili değişti",
+        ("screenshot", _) => "Ekran görüntüsü kaydedildi",
+        ("usb", true) => "Depolama aygıtı takıldı",
+        ("usb", false) => "Depolama aygıtı çıkarıldı",
+        _ => "Sistem olayı",
+    })
+}
+
+/// Pil azaldı kartının başlığı (`critical`: %10 ve altı).
+pub fn status_battery_low(critical: bool) -> &'static str {
+    t(if critical {
+        "Pil çok az kaldı"
+    } else {
+        "Pil azaldı"
+    })
+}
+
 fn en(tr: &'static str) -> &'static str {
     match tr {
         // Tepsi menüsü
@@ -73,6 +104,24 @@ fn en(tr: &'static str) -> &'static str {
         "Ayarlar" => "Settings",
         "Ses aygıtı" => "Audio device",
         "Sistem sesleri" => "System sounds",
+        // Sistem olayı kartları
+        "Mikrofon açık" => "Microphone on",
+        "Mikrofon kapalı" => "Microphone muted",
+        "Kamera kullanımda" => "Camera in use",
+        "Kamera kapandı" => "Camera off",
+        "Şarj takıldı" => "Charger connected",
+        "Şarj çıkarıldı" => "Charger disconnected",
+        "Bluetooth bağlandı" => "Bluetooth connected",
+        "Bluetooth ayrıldı" => "Bluetooth disconnected",
+        "İnternet geri geldi" => "Internet is back",
+        "İnternet koptu" => "Internet disconnected",
+        "Giriş dili değişti" => "Input language changed",
+        "Ekran görüntüsü kaydedildi" => "Screenshot saved",
+        "Depolama aygıtı takıldı" => "Storage device connected",
+        "Depolama aygıtı çıkarıldı" => "Storage device removed",
+        "Sistem olayı" => "System event",
+        "Pil çok az kaldı" => "Battery critically low",
+        "Pil azaldı" => "Battery low",
         _ => tr,
     }
 }
@@ -93,6 +142,9 @@ mod tests {
         // Çevirisi olmayan metin olduğu gibi döner.
         set("en");
         assert_eq!(t("Başka bir şey"), "Başka bir şey");
+        assert_eq!(status_title("network", false), "Internet disconnected");
+        assert_eq!(status_battery_low(true), "Battery critically low");
         set("tr");
+        assert_eq!(status_title("mic", false), "Mikrofon kapalı");
     }
 }

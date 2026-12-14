@@ -63,7 +63,10 @@ pub fn run() {
         }))
         .invoke_handler(tauri::generate_handler![
             commands::set_dock_expanded,
+            commands::dock_content_width,
             commands::dock_pointer,
+            commands::dock_trial,
+            commands::dock_trial_end,
             commands::open_system_settings,
             commands::open_quick_settings,
             commands::show_popup,
@@ -151,6 +154,10 @@ pub fn run() {
             commands::tray_click,
             commands::timer_get,
             commands::timer_control,
+            commands::timer_start_pomodoro,
+            commands::timer_add,
+            commands::stopwatch_get,
+            commands::stopwatch_control,
             commands::get_recycle,
             commands::open_recycle_bin,
             commands::empty_recycle_bin,
@@ -158,6 +165,24 @@ pub fn run() {
             commands::get_keyboard,
             commands::get_ai_usage,
             commands::ai_usage_refresh,
+            commands::get_claude_live,
+            commands::island_live_get,
+            services::downloads::downloads_get,
+            services::downloads::downloads_open,
+            services::downloads::downloads_reveal,
+            services::clipboard::clipboard_get,
+            services::clipboard::clipboard_restore,
+            services::clipboard::clipboard_remove,
+            services::clipboard::clipboard_clear,
+            services::shelf::shelf_get,
+            services::shelf::shelf_add,
+            services::shelf::shelf_remove,
+            services::shelf::shelf_clear,
+            services::shelf::shelf_reveal,
+            services::shelf::shelf_thumb,
+            services::shelf::shelf_copy,
+            services::shelf::shelf_drag,
+            services::meeting::open_meeting_link,
             commands::get_notification_sound,
             commands::set_notification_sound,
             commands::preview_notification_sound,
@@ -165,16 +190,24 @@ pub fn run() {
             commands::flyout_layout,
             commands::flyout_ready,
             commands::flyout_hide,
+            commands::flyout_test,
             commands::flyout_hold,
+            commands::flyout_island_layout,
+            commands::flyout_island_phase,
+            commands::flyout_island_off,
+            commands::flyout_profile_state,
             commands::audio_sessions,
             commands::set_session_volume,
             commands::set_session_mute,
             commands::media_timeline,
+            services::lyrics::lyrics_get,
             commands::media_seek,
             commands::notify_layout,
             commands::notify_hovered,
             commands::notify_test,
             commands::notify_activate,
+            commands::notify_recent_apps,
+            commands::island_peek,
             commands::wifi_scan,
             commands::wifi_connect,
             commands::wifi_connect_enterprise,
@@ -216,6 +249,7 @@ pub fn run() {
             let auto_hide = win::autohide::Mode::parse(&config.get().auto_hide);
             let first_run = config.is_first_run();
             win::placement::set_ui_scale(config.get().theme.ui_scale());
+            win::placement::set_spec(&config.get());
             app.manage(config);
             app.manage(services::spotify::Spotify::load(config_dir.clone()));
             app.manage(services::updater::Updater::new());
@@ -229,6 +263,7 @@ pub fn run() {
             services::media::spawn(app.handle());
             services::audio::spawn(app.handle());
             services::flyouts::spawn(app.handle());
+            services::flyout_profiles::spawn(app.handle());
             services::battery_settings::init(config_dir.clone());
             services::power::spawn(app.handle());
             services::radios::spawn(app.handle());
@@ -236,7 +271,21 @@ pub fn run() {
             services::recycle::spawn(app.handle());
             services::keyboard::spawn(app.handle());
             services::ai_usage::spawn(app.handle());
+            services::ai_usage::spawn_live(app.handle());
+            services::island_live::spawn(app.handle());
+            services::downloads::spawn(app.handle());
+            {
+                let cfg = app.state::<ConfigStore>().get();
+                services::shelf::init(
+                    config_dir.clone(),
+                    services::flyout_profiles::any(&cfg.flyouts, |f| {
+                        f.enabled && f.island.enabled && f.island.shelf_keep
+                    }),
+                );
+            }
+            services::clipboard::init(app.handle(), config_dir.clone());
             services::timer::init(app.handle());
+            services::stopwatch::init(app.handle());
             services::backdrop::spawn(app.handle());
             services::accent::spawn(app.handle());
             // Servisler kapalı başlar; yerleşimdeki widget'larınki açılır (8.1).

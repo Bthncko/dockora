@@ -1,31 +1,39 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   commands,
-  events,
   report,
   type AudioSession,
   type FlyoutLockKey,
+  type FlyoutShow,
+  type FlyoutStyle,
   type FlyoutsConfig,
-  type MediaState,
   type MediaTimeline,
   type RepeatMode,
 } from "../../lib/ipc";
 import { pct, t, tc } from "../../lib/i18n";
-import { useService } from "../../lib/useService";
+import { useAudio, useEnv, useMedia } from "./env";
 import { rgbCss, type Rgb } from "../../lib/color";
 import {
+  BatteryIcon,
+  BluetoothIcon,
+  CameraIcon,
   ChevronIcon,
   CloseIcon,
+  GlobeIcon,
   KeyboardIcon,
+  MicIcon,
   MusicIcon,
+  PlugIcon,
   RepeatIcon,
+  ScreenshotIcon,
   ShuffleIcon,
   SpeakerIcon,
   SunIcon,
   TouchpadIcon,
+  UsbIcon,
 } from "../../widgets/icons";
 import { artAccent } from "./accent";
-import { Slider } from "./Slider";
+import { RingSlider, Slider } from "./Slider";
 import styles from "./Flyout.module.css";
 
 const KNOWN: Record<string, string> = {
@@ -95,7 +103,7 @@ type Vol = { level: number; muted: boolean; device: string };
 /** Canlı ses durumu: başlangıç olayın değeri, sonra `audio` olayı. */
 function useVolume(init: Vol): [Vol, (v: Vol) => void] {
   const [vol, setVol] = useState(init);
-  const audio = useService(commands.getAudio, events.audio);
+  const audio = useAudio();
   // Olay / ses durumu değişince değeri yeniden al (render sırasında türetme).
   const [seen, setSeen] = useState({ init, audio });
   if (
@@ -114,8 +122,9 @@ function useVolume(init: Vol): [Vol, (v: Vol) => void] {
 }
 
 function VolumeRow({ init }: { init: Vol }) {
+  const { cmd } = useEnv();
   const [vol, setVol] = useVolume(init);
-  const send = useThrottle((v: number) => commands.setVolume(v).catch(report("set_volume")));
+  const send = useThrottle((v: number) => cmd.setVolume(v).catch(report("set_volume")));
   return (
     <div className={styles.volRow}>
       <button
@@ -125,7 +134,7 @@ function VolumeRow({ init }: { init: Vol }) {
         aria-pressed={vol.muted}
         onClick={() => {
           setVol({ ...vol, muted: !vol.muted });
-          commands.setMute(!vol.muted).catch(report("set_mute"));
+          cmd.setMute(!vol.muted).catch(report("set_mute"));
         }}
       >
         <SpeakerIcon level={vol.level} muted={vol.muted || vol.level === 0} size={18} />
@@ -137,68 +146,217 @@ function VolumeRow({ init }: { init: Vol }) {
           setVol({ ...vol, level: Math.round(v * 100), muted: false });
           send(v);
         }}
-        onCommit={(v) => commands.setVolume(v).catch(report("set_volume"))}
+        onCommit={(v) => cmd.setVolume(v).catch(report("set_volume"))}
       />
       <span className={styles.pct}>{vol.muted ? t("Sessiz") : pct(vol.level)}</span>
     </div>
   );
 }
 
-// --- ses kartı (+ karıştırıcı) -------------------------------------------------
+// --- ses / parlaklık çubuğu (hazır stillere göre) ---------------------------------
 
-export function VolumeCard({ cfg, init }: { cfg: FlyoutsConfig["volume"]; init: Vol }) {
-  const [open, setOpen] = useState(false);
-  const [vol, setVol] = useVolume(init);
-  const send = useThrottle((v: number) => commands.setVolume(v).catch(report("set_volume")));
-  const silent = vol.muted || vol.level === 0;
-  return (
-    <div className={styles.levelCard}>
-      <div className={styles.levelRow}>
+type LevelProps = {
+  st: FlyoutStyle;
+  label: string;
+  /** 0–1 */
+  value: number;
+  icon: ReactNode;
+  text: string;
+  onChange: (v: number) => void;
+  onCommit: (v: number) => void;
+  /** Simgeye basınca (ses: sessiz). */
+  onIcon?: () => void;
+  iconLabel?: string;
+  iconTitle?: string;
+  iconPressed?: boolean;
+  /** Karıştırıcı düğmesi (yalnızca apple / fluent). */
+  chevron?: { open: boolean; label: string; onToggle: () => void };
+};
+
+/** Seviye çubuğunun tek gövdesi: stil `st.preset`, simge / değer anahtarları `st`. */
+function Level({
+  st,
+  label,
+  value,
+  icon,
+  text,
+  onChange,
+  onCommit,
+  onIcon,
+  iconLabel,
+  iconTitle,
+  iconPressed,
+  chevron,
+}: LevelProps) {
+  const { preset, showIcon, showValue } = st;
+  const iconBtn = showIcon ? (
+    onIcon ? (
+      <button
+        type="button"
+        className={styles.iconBtn}
+        aria-label={iconLabel}
+        aria-pressed={iconPressed}
+        title={iconTitle}
+        onClick={onIcon}
+      >
+        {icon}
+      </button>
+    ) : (
+      <span className={styles.iconBtn}>{icon}</span>
+    )
+  ) : null;
+  const num = showValue ? <span className={styles.levelNum}>{text}</span> : null;
+  const chev = chevron ? (
+    <button
+      type="button"
+      className={styles.chevBtn}
+      aria-expanded={chevron.open}
+      aria-label={chevron.label}
+      data-open={chevron.open || undefined}
+      onClick={chevron.onToggle}
+    >
+      <ChevronIcon size={14} />
+    </button>
+  ) : null;
+
+  if (preset === "ring") {
+    return (
+      <div className={styles.ringBox}>
+        <RingSlider label={label} value={value} onChange={onChange} onCommit={onCommit}>
+          {iconBtn}
+        </RingSlider>
+        {num}
+      </div>
+    );
+  }
+
+  if (preset === "fluent" || preset === "minimal" || preset === "segmented") {
+    return (
+      <div className={styles.rowLevel}>
+        {iconBtn}
         <Slider
-          label={t("Ses")}
-          value={vol.muted ? 0 : vol.level / 100}
-          onChange={(v) => {
-            setVol({ ...vol, level: Math.round(v * 100), muted: false });
-            send(v);
-          }}
-          onCommit={(v) => commands.setVolume(v).catch(report("set_volume"))}
-        >
-          <SpeakerIcon level={vol.level} muted={silent} size={22} />
-          <span className={styles.levelText}>{vol.muted ? t("Sessiz") : pct(vol.level)}</span>
-        </Slider>
-        {/* Çubuğun üstündeki simge de düğme: sürüklemeyi başlatmasın diye ayrı katman. */}
+          label={label}
+          value={value}
+          onChange={onChange}
+          onCommit={onCommit}
+          thin={preset !== "segmented"}
+          thumb={preset === "fluent"}
+          line={preset === "minimal"}
+          segments={preset === "segmented" ? 16 : undefined}
+        />
+        {num}
+        {chev}
+      </div>
+    );
+  }
+
+  // apple / vertical: kalın çubuk, simge ve değer içinde.
+  const vertical = preset === "vertical";
+  const valueText = showValue ? <span className={styles.levelText}>{text}</span> : null;
+  return (
+    <div className={styles.levelRow}>
+      <Slider
+        label={label}
+        value={value}
+        onChange={onChange}
+        onCommit={onCommit}
+        vertical={vertical}
+      >
+        {vertical ? (
+          <>
+            {valueText}
+            {showIcon && icon}
+          </>
+        ) : (
+          <>
+            {showIcon ? icon : <span />}
+            <span className={styles.levelEnd}>
+              {valueText}
+              {chevron && (
+                <span className={styles.chev} data-open={chevron.open || undefined}>
+                  <ChevronIcon size={14} />
+                </span>
+              )}
+            </span>
+          </>
+        )}
+      </Slider>
+      {/* Çubuğun üstündeki simgeler de düğme: sürüklemeyi başlatmasın diye ayrı katman. */}
+      {onIcon && showIcon && (
         <button
           type="button"
           className={styles.muteHit}
-          aria-label={t("Sessiz")}
-          aria-pressed={vol.muted}
-          onClick={() => {
-            setVol({ ...vol, muted: !vol.muted });
-            commands.setMute(!vol.muted).catch(report("set_mute"));
-          }}
+          aria-label={iconLabel}
+          aria-pressed={iconPressed}
+          title={iconTitle}
+          onClick={onIcon}
         />
-      </div>
-      <div className={styles.subRow}>
-        <span className={styles.device}>{vol.device || t("Ses")}</span>
-        {cfg.mixer && (
-          <button
-            type="button"
-            className={styles.chev}
-            data-open={open || undefined}
-            aria-expanded={open}
-            aria-label={t("Uygulama sesleri")}
-            onClick={() => setOpen(!open)}
-          >
-            <ChevronIcon size={14} />
-          </button>
-        )}
-      </div>
-      {cfg.mixer && open && <Mixer highlight={cfg.highlightActive} />}
+      )}
+      {chevron && (
+        <button
+          type="button"
+          className={styles.chevHit}
+          aria-expanded={chevron.open}
+          aria-label={chevron.label}
+          onClick={chevron.onToggle}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Karıştırıcı yalnızca bu stillerde açılır. */
+const MIXER_PRESETS: FlyoutStyle["preset"][] = ["apple", "fluent"];
+
+// --- ses kartı (+ karıştırıcı) -------------------------------------------------
+
+export function VolumeCard({
+  cfg,
+  init,
+  st,
+}: {
+  cfg: FlyoutsConfig["volume"];
+  init: Vol;
+  st: FlyoutStyle;
+}) {
+  const { cmd } = useEnv();
+  const [open, setOpen] = useState(false);
+  const [vol, setVol] = useVolume(init);
+  const send = useThrottle((v: number) => cmd.setVolume(v).catch(report("set_volume")));
+  const silent = vol.muted || vol.level === 0;
+  const mixer = cfg.mixer && MIXER_PRESETS.includes(st.preset);
+  const iconSize = st.preset === "minimal" ? 16 : st.preset === "ring" ? 26 : 22;
+  return (
+    <div className={styles.levelCard} data-open={(mixer && open) || undefined}>
+      <Level
+        st={st}
+        label={t("Ses")}
+        value={vol.muted ? 0 : vol.level / 100}
+        icon={<SpeakerIcon level={vol.level} muted={silent} size={iconSize} />}
+        text={vol.muted ? t("Sessiz") : pct(vol.level)}
+        onChange={(v) => {
+          setVol({ ...vol, level: Math.round(v * 100), muted: false });
+          send(v);
+        }}
+        onCommit={(v) => cmd.setVolume(v).catch(report("set_volume"))}
+        onIcon={() => {
+          setVol({ ...vol, muted: !vol.muted });
+          cmd.setMute(!vol.muted).catch(report("set_mute"));
+        }}
+        iconLabel={t("Sessiz")}
+        iconPressed={vol.muted}
+        iconTitle={vol.device || undefined}
+        chevron={
+          mixer ? { open, label: t("Uygulama sesleri"), onToggle: () => setOpen(!open) } : undefined
+        }
+      />
+      {mixer && open && <Mixer highlight={cfg.highlightActive} />}
     </div>
   );
 }
 
 function Mixer({ highlight }: { highlight: boolean }) {
+  const { cmd } = useEnv();
   const [rows, setRows] = useState<AudioSession[] | null>(null);
   const { flag: editing, hold, release } = useHold(400);
   useEffect(() => {
@@ -220,7 +378,7 @@ function Mixer({ highlight }: { highlight: boolean }) {
   const patch = (id: string, p: Partial<AudioSession>) =>
     setRows((rs) => rs?.map((r) => (r.id === id ? { ...r, ...p } : r)) ?? rs);
   const send = useThrottle((id: string, v: number) =>
-    commands.setSessionVolume(id, v).catch(report("set_session_volume")),
+    cmd.setSessionVolume(id, v).catch(report("set_session_volume")),
   );
   if (!rows) return null;
   if (rows.length === 0) return <p className={styles.note}>{t("Ses çalan uygulama yok")}</p>;
@@ -267,7 +425,7 @@ function Mixer({ highlight }: { highlight: boolean }) {
             aria-pressed={r.muted}
             onClick={() => {
               patch(r.id, { muted: !r.muted });
-              commands.setSessionMute(r.id, !r.muted).catch(report("set_session_mute"));
+              cmd.setSessionMute(r.id, !r.muted).catch(report("set_session_mute"));
             }}
           >
             <SpeakerIcon level={r.volume} muted={r.muted} size={15} />
@@ -280,32 +438,30 @@ function Mixer({ highlight }: { highlight: boolean }) {
 
 // --- parlaklık ---------------------------------------------------------------
 
-export function BrightnessCard({ level }: { level: number }) {
+export function BrightnessCard({ level, st }: { level: number; st: FlyoutStyle }) {
+  const { cmd } = useEnv();
   const [v, setV] = useState(level);
   const [seen, setSeen] = useState(level);
   if (seen !== level) {
     setSeen(level);
     setV(level);
   }
-  const send = useThrottle((p: number) =>
-    commands.setBrightness(p).catch(report("set_brightness")),
-  );
+  const send = useThrottle((p: number) => cmd.setBrightness(p).catch(report("set_brightness")));
+  const iconSize = st.preset === "minimal" ? 16 : st.preset === "ring" ? 26 : 22;
   return (
     <div className={styles.levelCard}>
-      <Slider
+      <Level
+        st={st}
         label={t("Parlaklık")}
         value={v / 100}
+        icon={<SunIcon size={iconSize} />}
+        text={pct(v)}
         onChange={(x) => {
           setV(Math.round(x * 100));
           send(Math.round(x * 100));
         }}
-        onCommit={(x) =>
-          commands.setBrightness(Math.round(x * 100)).catch(report("set_brightness"))
-        }
-      >
-        <SunIcon size={22} />
-        <span className={styles.levelText}>{pct(v)}</span>
-      </Slider>
+        onCommit={(x) => cmd.setBrightness(Math.round(x * 100)).catch(report("set_brightness"))}
+      />
     </div>
   );
 }
@@ -373,35 +529,97 @@ function CapsGlyph({ on }: { on: boolean }) {
 
 export function LockCard({
   cfg,
+  st,
   lockKey,
   on,
   seq,
 }: {
   cfg: FlyoutsConfig["lockKeys"];
+  st: FlyoutStyle;
   lockKey: FlyoutLockKey;
   on: boolean;
   seq: number;
 }) {
   return (
     <div className={styles.lock} data-bold={cfg.bold || undefined} data-on={on || undefined}>
-      <span
-        key={cfg.animated ? seq : "static"}
-        className={styles.lockBadge}
-        data-on={on || undefined}
-        data-animated={cfg.animated || undefined}
-      >
-        {lockKey === "caps" ? (
-          <CapsGlyph on={on} />
-        ) : lockKey === "insert" ? (
-          <KeyboardIcon size={20} />
-        ) : lockKey === "touchpad" ? (
-          <TouchpadIcon size={20} />
-        ) : (
-          <Padlock />
+      {st.showIcon && (
+        <span
+          key={cfg.animated ? seq : "static"}
+          className={styles.lockBadge}
+          data-on={on || undefined}
+          data-animated={cfg.animated || undefined}
+        >
+          {lockKey === "caps" ? (
+            <CapsGlyph on={on} />
+          ) : lockKey === "insert" ? (
+            <KeyboardIcon size={20} />
+          ) : lockKey === "touchpad" ? (
+            <TouchpadIcon size={20} />
+          ) : (
+            <Padlock />
+          )}
+        </span>
+      )}
+      <span className={styles.lockText}>{lockName(lockKey)}</span>
+      {st.showValue && <span className={styles.lockState}>{lockState(lockKey, on)}</span>}
+    </div>
+  );
+}
+
+// --- sistem olayları ---------------------------------------------------------------
+
+type StatusData = Extract<FlyoutShow, { kind: "status" }>;
+
+/** Durum hapının simgesi; `on` / `off` hâlleri anlamlı olanlarda farklı çizilir. */
+function StatusGlyph({ sys, on, level }: Pick<StatusData, "sys" | "on" | "level">) {
+  const size = 20;
+  switch (sys) {
+    case "mic":
+      return <MicIcon size={size} muted={!on} />;
+    case "camera":
+      return <CameraIcon size={size} off={!on} />;
+    case "power":
+      if (on) return <PlugIcon size={size} />;
+      return level === undefined ? (
+        <PlugIcon size={size} off />
+      ) : (
+        <BatteryIcon size={size} percent={level} />
+      );
+    case "bluetooth":
+      return <BluetoothIcon size={size} off={!on} />;
+    case "network":
+      return <GlobeIcon size={size} off={!on} />;
+    case "keyboardLayout":
+      return <KeyboardIcon size={size} />;
+    case "screenshot":
+      return <ScreenshotIcon size={size} />;
+    case "usb":
+      return <UsbIcon size={size} off={!on} />;
+  }
+}
+
+/** Durum hapı: simge + başlık + ayrıntı; isteğe bağlı küçük seviye çubuğu ve önizleme resmi. */
+export function StatusCard({ data, st, seq }: { data: StatusData; st: FlyoutStyle; seq: number }) {
+  const level = st.showValue ? data.level : undefined;
+  return (
+    <div className={styles.status} data-on={data.on || undefined}>
+      {st.showIcon && (
+        <span key={seq} className={styles.lockBadge} data-on={data.on || undefined} data-animated>
+          <StatusGlyph sys={data.sys} on={data.on} level={data.level} />
+        </span>
+      )}
+      <span className={styles.statusText}>
+        <span className={styles.statusTitle}>{data.title}</span>
+        {st.showValue && data.detail && <span className={styles.statusDetail}>{data.detail}</span>}
+        {level !== undefined && (
+          <span className={styles.statusLevel} role="presentation">
+            <span style={{ width: `${Math.min(Math.max(level, 0), 100)}%` }} />
+          </span>
         )}
       </span>
-      <span className={styles.lockText}>{lockName(lockKey)}</span>
-      <span className={styles.lockState}>{lockState(lockKey, on)}</span>
+      {data.image && (
+        <img className={styles.statusImage} src={data.image} alt="" draggable={false} />
+      )}
     </div>
   );
 }
@@ -494,8 +712,9 @@ export function MediaCard({
   aboveMedia: boolean;
   onClose: () => void;
 }) {
-  const media = useService<MediaState>(commands.getMedia, events.media) ?? null;
-  const audio = useService(commands.getAudio, events.audio);
+  const { cmd } = useEnv();
+  const media = useMedia() ?? null;
+  const audio = useAudio();
   const [art, setArt] = useState<Rgb | null>(null);
   const artSrc = media?.artwork ?? null;
   useEffect(() => {
@@ -534,6 +753,8 @@ export function MediaCard({
           "--accent": rgbCss(useArt),
           "--accent-soft": `rgb(${useArt.join(" ")} / 0.2)`,
           "--fill": `color-mix(in srgb, ${rgbCss(useArt)} 45%, white)`,
+          "--fill-solid": `color-mix(in srgb, ${rgbCss(useArt)} 45%, white)`,
+          "--on-fill": "#1c1c1e",
         }
       : null),
     "--glow": useArt ? rgbCss(useArt) : "var(--accent)",
@@ -602,7 +823,7 @@ export function MediaCard({
                 setDragPos(v * dur);
               }}
               onCommit={(v) => {
-                commands.mediaSeek(Math.round(v * dur)).catch(report("media_seek"));
+                cmd.mediaSeek(Math.round(v * dur)).catch(report("media_seek"));
                 setTl({ ...tl, positionMs: v * dur });
                 setDragPos(null);
                 releaseSeek();
@@ -625,7 +846,7 @@ export function MediaCard({
                 aria-label={t("Karıştır")}
                 aria-pressed={media.shuffle}
                 onClick={() =>
-                  commands.mediaSetShuffle(!media.shuffle).catch(report("media_set_shuffle"))
+                  cmd.mediaSetShuffle(!media.shuffle).catch(report("media_set_shuffle"))
                 }
               >
                 <ShuffleIcon size={16} />
@@ -636,7 +857,7 @@ export function MediaCard({
               className={styles.ctl}
               disabled={!media.canPrev}
               aria-label={t("Önceki")}
-              onClick={() => commands.mediaPrev().catch(report("media_prev"))}
+              onClick={() => cmd.mediaPrev().catch(report("media_prev"))}
             >
               <PrevGlyph />
             </button>
@@ -645,7 +866,7 @@ export function MediaCard({
               className={styles.ctl}
               data-main
               aria-label={media.playing ? t("Duraklat") : t("Oynat")}
-              onClick={() => commands.mediaToggle().catch(report("media_toggle"))}
+              onClick={() => cmd.mediaToggle().catch(report("media_toggle"))}
             >
               {media.playing ? <PauseGlyph /> : <PlayGlyph />}
             </button>
@@ -654,7 +875,7 @@ export function MediaCard({
               className={styles.ctl}
               disabled={!media.canNext}
               aria-label={t("Sonraki")}
-              onClick={() => commands.mediaNext().catch(report("media_next"))}
+              onClick={() => cmd.mediaNext().catch(report("media_next"))}
             >
               <NextGlyph />
             </button>
@@ -666,7 +887,7 @@ export function MediaCard({
                 data-on={repeat !== "off" || undefined}
                 aria-label={t("Tekrar")}
                 onClick={() =>
-                  commands.mediaSetRepeat(NEXT_REPEAT[repeat]).catch(report("media_set_repeat"))
+                  cmd.mediaSetRepeat(NEXT_REPEAT[repeat]).catch(report("media_set_repeat"))
                 }
               >
                 <RepeatIcon one={repeat === "track"} size={16} />

@@ -236,11 +236,12 @@ export const TrashIcon = (p: IconProps) => (
   </Svg>
 );
 
-/** Dünya saati: küre. */
-export const GlobeIcon = (p: IconProps) => (
+/** Dünya saati / internet: küre; `off` iken çapraz çizgi. */
+export const GlobeIcon = ({ off, ...p }: IconProps & { off?: boolean }) => (
   <Svg {...p}>
     <circle cx="12" cy="12" r="9" />
     <path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z" />
+    {off && <path d="M4 4l16 16" />}
   </Svg>
 );
 
@@ -299,6 +300,44 @@ export const MicIcon = ({ muted, ...p }: IconProps & { muted?: boolean }) => (
     <rect x="9" y="3" width="6" height="11" rx="3" />
     <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
     {muted && <path d="M4 4l16 16" />}
+  </Svg>
+);
+
+/** Kamera; `off` iken çapraz çizgi. */
+export const CameraIcon = ({ off, ...p }: IconProps & { off?: boolean }) => (
+  <Svg {...p}>
+    <rect x="3" y="7" width="13" height="10" rx="2.5" />
+    <path d="M16 11l5-3v8l-5-3" />
+    {off && <path d="M4 4l16 16" />}
+  </Svg>
+);
+
+/** Fiş (şarj takıldı); `off` iken çapraz çizgi. */
+export const PlugIcon = ({ off, ...p }: IconProps & { off?: boolean }) => (
+  <Svg {...p}>
+    <path d="M9 3v4M15 3v4M6.5 7h11v3.5a5.5 5.5 0 0 1-11 0V7zM12 16v5" />
+    {off && <path d="M4 4l16 16" />}
+  </Svg>
+);
+
+/** USB: üç dallı çatal; `off` iken çapraz çizgi. */
+export const UsbIcon = ({ off, ...p }: IconProps & { off?: boolean }) => (
+  <Svg {...p}>
+    <path d="M12 4.5v13" />
+    <path d="M10.6 5.8 12 3.4l1.4 2.4z" />
+    <circle cx="12" cy="19.2" r="1.7" />
+    <path d="M12 13 7.5 10.5V9M12 10.5l4.5-2.5V7" />
+    <circle cx="7.5" cy="7.8" r="1.2" />
+    <rect x="15.4" y="4.8" width="2.2" height="2.2" rx=".4" />
+    {off && <path d="M4 4l16 16" />}
+  </Svg>
+);
+
+/** Ekran görüntüsü: köşe işaretli çerçeve. */
+export const ScreenshotIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2" />
+    <rect x="8.5" y="9" width="7" height="6" rx="1.2" />
   </Svg>
 );
 

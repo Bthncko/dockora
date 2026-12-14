@@ -309,6 +309,32 @@
   box-shadow: inset 0 0 0 1px var(--text-2);
 }
 
+.segment:disabled {
+  opacity: 0.45;
+}
+
+/* Uygulama satırı (simge + ad): oyun modu izin listesi */
+.appLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.appIcon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  object-fit: contain;
+}
+
+.appIcon[data-fallback] {
+  display: grid;
+  place-items: center;
+  background: var(--tile-hover);
+  color: var(--text-2);
+}
+
 /* Renkler */
 .swatches {
   display: flex;
@@ -345,6 +371,26 @@
     linear-gradient(var(--window) 0 0) bottom left / 4px 4px no-repeat,
     linear-gradient(var(--window) 0 0) bottom right / 4px 4px no-repeat;
   opacity: 0.6;
+}
+
+/* Duvar kâğıdından vurgu: renk dairesinin içinde küçük dağ / ufuk çizgisi. */
+.swatchWall {
+  position: relative;
+}
+
+.swatchWall::after {
+  content: "";
+  position: absolute;
+  inset: 5px 4px 5px 4px;
+  background: var(--window);
+  opacity: 0.6;
+  clip-path: polygon(0 100%, 0 70%, 30% 30%, 50% 60%, 70% 20%, 100% 70%, 100% 100%);
+}
+
+/* Hazır geçiş: köşeli yuvarlak yerine geniş hap. */
+.gradientChip {
+  width: 40px;
+  border-radius: 11px;
 }
 
 .swatchDivider {
@@ -624,4 +670,141 @@
   color: var(--text);
   user-select: all;
   -webkit-user-select: all;
+}
+
+/* --- gösterge önizlemesi ------------------------------------------------------------ */
+
+.previewBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px 0;
+}
+
+.previewBar .button {
+  height: 30px;
+}
+
+.previewStage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 190px;
+  margin: 12px 14px 0;
+  border-radius: 10px;
+  background: #2b3a55 center / cover no-repeat;
+  overflow: hidden;
+}
+
+.previewLook {
+  padding: 0 14px 14px;
+}
+
+.previewNote {
+  margin: 0;
+  padding: 10px 14px 12px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+/* --- özel CSS / dışa aktarma -------------------------------------------------------- */
+
+.codeBox {
+  display: block;
+  width: 100%;
+  min-height: 110px;
+  padding: 10px 12px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  border: 1px solid var(--hairline);
+  background: var(--field);
+  color: var(--text);
+  font:
+    12px / 1.5 ui-monospace,
+    Consolas,
+    monospace;
+  resize: vertical;
+  outline: none;
+}
+
+.codeBox:focus {
+  border-color: var(--accent);
+}
+
+.codeWrap {
+  display: grid;
+  gap: 8px;
+  padding: 0 14px 14px;
+}
+
+.codeRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* --- gösterge profilleri ------------------------------------------------------------- */
+
+.profileItem {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--hairline);
+}
+
+.profileItem[data-editing] {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.profileHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.profileHead .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.profileRule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.profileRule .input {
+  flex: 1 1 200px;
+  width: auto;
+}
+
+.timeInput {
+  flex: 0 0 112px;
+}
+
+.profileRule .timeInput {
+  flex: 0 0 112px;
+}
+
+.profileRule .button {
+  height: 30px;
+}
+
+.badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--field);
+  font-size: 12px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.badge[data-active] {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
 }

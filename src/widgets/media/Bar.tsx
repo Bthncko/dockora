@@ -5,6 +5,7 @@ import { togglePopup } from "../../lib/popup";
 import { NextIcon, PauseIcon, PlayIcon, PrevIcon } from "../icons";
 import { useCoverTint } from "./useCoverTint";
 import { IconButton, Tile } from "../ui";
+import { LK } from "../look";
 import styles from "./Bar.module.css";
 import { errText, t } from "../../lib/i18n";
 
@@ -179,7 +180,7 @@ function Title({ title, artist }: { title: string; artist: string }) {
   return (
     <div
       ref={boxRef}
-      className={styles.titleBox}
+      className={`${styles.titleBox} ${LK.label}`}
       data-overflow={overflow > 0 || undefined}
       title={full}
       style={style}
@@ -202,7 +203,7 @@ function Label({ text }: { text: string }) {
   return (
     <>
       <b>{title}</b>
-      {artist && <span className={styles.artist}> · {artist}</span>}
+      {artist && <span className={`${styles.artist} ${LK.secondary}`}> · {artist}</span>}
     </>
   );
 }

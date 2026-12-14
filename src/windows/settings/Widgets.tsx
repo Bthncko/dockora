@@ -1,10 +1,13 @@
+import { useState } from "react";
 import type { Config } from "../../lib/ipc";
 import { updateConfig } from "../../lib/store";
 import { registry } from "../../widgets/registry";
 import { CATEGORIES, type DockSection, type WidgetCategory } from "../../widgets/types";
 import { Card, Row, Section } from "./controls";
+import { WidgetLookPanel } from "./WidgetLookPanel";
 import { SortableLists, type SortList } from "./SortableLists";
 import styles from "./Settings.module.css";
+import lookStyles from "./WidgetLookPanel.module.css";
 import { t } from "../../lib/i18n";
 
 const SECTIONS: { key: DockSection; title: string }[] = [
@@ -32,6 +35,7 @@ const UNUSED = "unused";
 const item = (id: string) => ({ id, label: registry[id].name });
 
 export function Widgets({ config }: { config: Config }) {
+  const [openLook, setOpenLook] = useState<string | null>(null);
   const used = new Set(SECTIONS.flatMap((s) => config.layout[s.key].map((r) => r.id)));
 
   const lists: SortList[] = [
@@ -80,6 +84,21 @@ export function Widgets({ config }: { config: Config }) {
   const setWidgetConfig = (id: string, next: unknown) =>
     updateConfig((c) => ({ ...c, widgets: { ...c.widgets, [id]: next } }));
 
+  /** Sıralı listedeki "Görünüm" düğmesi: aracın panelini açıp görünür yapar. */
+  const showLook = (id: string) => {
+    setOpenLook(id);
+    requestAnimationFrame(() =>
+      document
+        .getElementById(`look-${id}`)
+        ?.scrollIntoView({ block: "nearest", behavior: "smooth" }),
+    );
+  };
+
+  // Görünüm paneli yalnızca dock'taki araçlar için, dock'taki sırayla.
+  const looked = SECTIONS.flatMap((s) => config.layout[s.key].map((r) => r.id)).filter(
+    (id, i, all) => registry[id] && all.indexOf(id) === i,
+  );
+
   /** × düğmesi: sürüklemeden kapatma. */
   const remove = (id: string) =>
     save(
@@ -100,18 +119,42 @@ export function Widgets({ config }: { config: Config }) {
         onChange={save}
         renderActions={(it, listKey) =>
           listKey !== UNUSED && (
-            <button
-              type="button"
-              className={styles.itemAction}
-              aria-label={t("{label} kapat", { label: it.label })}
-              title={t("Kapat")}
-              onClick={() => remove(it.id)}
-            >
-              ×
-            </button>
+            <>
+              <button
+                type="button"
+                className={lookStyles.lookButton}
+                aria-label={t("{label} görünümü", { label: it.label })}
+                title={t("Görünüm")}
+                onClick={() => showLook(it.id)}
+              >
+                {t("Görünüm")}
+              </button>
+              <button
+                type="button"
+                className={styles.itemAction}
+                aria-label={t("{label} kapat", { label: it.label })}
+                title={t("Kapat")}
+                onClick={() => remove(it.id)}
+              >
+                ×
+              </button>
+            </>
           )
         }
       />
+
+      {looked.length > 0 && <h3 className={styles.subTitle}>{t("Araç görünümü")}</h3>}
+      <div className={lookStyles.list}>
+        {looked.map((id) => (
+          <WidgetLookPanel
+            key={id}
+            id={id}
+            config={config}
+            open={openLook === id}
+            onToggle={() => setOpenLook(openLook === id ? null : id)}
+          />
+        ))}
+      </div>
 
       {configurable.length > 0 && <h3 className={styles.subTitle}>{t("Widget ayarları")}</h3>}
       {configurable.map(({ id, name, Settings, defaultConfig }) => (

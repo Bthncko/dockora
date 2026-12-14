@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { commands, events, report } from "../../lib/ipc";
+import { usePreview } from "../../lib/preview";
 import { useService } from "../../lib/useService";
 import { Tile } from "../ui";
+import { LK } from "../look";
 import styles from "./Bar.module.css";
 import { t } from "../../lib/i18n";
 
@@ -29,8 +31,11 @@ function useRecycleDrop(tile: React.RefObject<HTMLElement | null>) {
   const [over, setOver] = useState(false);
   // Bırakınca bir kez "yutar": kapak kapanırken kutu hafifçe esner.
   const [swallowing, setSwallowing] = useState(false);
+  const preview = usePreview();
 
   useEffect(() => {
+    // Ayarlardaki önizleme dosya bırakmayı dinlemez.
+    if (preview) return;
     let timer = 0;
     const inside = (p: { x: number; y: number }) => {
       const el = document.elementFromPoint(
@@ -63,7 +68,7 @@ function useRecycleDrop(tile: React.RefObject<HTMLElement | null>) {
       window.clearTimeout(timer);
       unlisten.then((off) => off());
     };
-  }, [tile]);
+  }, [tile, preview]);
 
   return { over, swallowing };
 }
@@ -101,7 +106,9 @@ export function RecycleBar() {
       }}
     >
       <BinIcon open={over} swallowing={swallowing} />
-      {items > 0 && <span className={styles.count}>{items > 999 ? "999+" : items}</span>}
+      {items > 0 && (
+        <span className={`${styles.count} ${LK.label}`}>{items > 999 ? "999+" : items}</span>
+      )}
     </Tile>
   );
 }
@@ -118,7 +125,7 @@ function BinIcon({ open, swallowing }: { open: boolean; swallowing: boolean }) {
       strokeWidth={1.6}
       strokeLinecap="round"
       strokeLinejoin="round"
-      className={styles.bin}
+      className={`${styles.bin} ${LK.icon}`}
       data-open={open || undefined}
       data-swallow={swallowing || undefined}
       aria-hidden="true"

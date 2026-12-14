@@ -3,6 +3,7 @@ import { togglePopup } from "../../lib/popup";
 import { useService } from "../../lib/useService";
 import { TimerIcon } from "../icons";
 import { Tile } from "../ui";
+import { LK } from "../look";
 import { format, idle, remainingMs, useNow } from "./clock";
 import styles from "./Bar.module.css";
 import { t } from "../../lib/i18n";
@@ -43,10 +44,16 @@ export function TimerBar() {
       }}
     >
       {resting ? (
-        <TimerIcon size={18} />
+        <TimerIcon size={18} className={LK.icon} />
       ) : (
         <>
-          <svg className={styles.ring} width={20} height={20} viewBox="0 0 20 20" aria-hidden>
+          <svg
+            className={`${styles.ring} ${LK.icon}`}
+            width={20}
+            height={20}
+            viewBox="0 0 20 20"
+            aria-hidden
+          >
             <circle cx={10} cy={10} r={R} className={styles.track} />
             <circle
               cx={10}
@@ -57,7 +64,9 @@ export function TimerBar() {
               strokeDashoffset={C * (1 - Math.min(Math.max(done, 0), 1))}
             />
           </svg>
-          <span className={styles.time}>{timer.finished ? t("Bitti") : format(left)}</span>
+          <span className={`${styles.time} ${LK.label}`}>
+            {timer.finished ? t("Bitti") : format(left)}
+          </span>
         </>
       )}
     </Tile>

@@ -29,7 +29,16 @@
 
 .city {
   font-size: var(--fs-xs);
-  color: rgba(255, 255, 255, 0.78);
+  color: color-mix(in srgb, var(--text) 82%, transparent);
+}
+
+/* Nem / rüzgâr eklenince şehir satırı ve karo genişler. */
+.tile[data-detail] {
+  max-width: 300px;
+}
+
+.tile[data-detail] .city {
+  max-width: 190px;
 }
 
 .degrees {
@@ -54,6 +63,6 @@
 }
 
 /* Sıkışık mod (DockWindow → useCompact): yalnızca derece ve ikon. */
-:global(html[data-compact]) .text {
+:global(:is(html, [data-dock-scope])[data-compact]) .text {
   display: none;
 }

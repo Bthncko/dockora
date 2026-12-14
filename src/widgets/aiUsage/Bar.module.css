@@ -51,6 +51,6 @@
 
 /* Sıkışık mod (DockWindow → useCompact): "Oturum / Hafta" yazıları gizli
    (üstteki oturum, alttaki hafta; ayrıntı balonda ve panelde). */
-:global(html[data-compact]) .label {
+:global(:is(html, [data-dock-scope])[data-compact]) .label {
   display: none;
 }

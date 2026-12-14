@@ -1,0 +1,106 @@
+/* Tema kartları: küçük dock çizimi + ad + düğmeler. */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 12px;
+  padding: 14px;
+}
+
+.themeCard {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: var(--field);
+}
+
+.themeCard[data-active] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+/* Duvar kâğıdı yerine düz bir zemin; çubuk aşağıda ortada ya da yayılmış. */
+.stage {
+  position: relative;
+  height: 64px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: linear-gradient(160deg, #3a5078, #1d2740);
+}
+
+.stage[data-light] {
+  background: linear-gradient(160deg, #cfd8e6, #aebbd0);
+}
+
+.bar {
+  position: absolute;
+  bottom: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  box-sizing: border-box;
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: currentcolor;
+  opacity: 0.8;
+}
+
+.accentDot {
+  opacity: 1;
+}
+
+.nameRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.meta {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-2);
+}
+
+.cardActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cardActions .button {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.saveRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.saveRow .input {
+  flex: 1 1 180px;
+  width: auto;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-2);
+}

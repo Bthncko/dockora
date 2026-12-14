@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Tile } from "../ui";
+import { LK } from "../look";
 import type { WorldClockConfig } from "./index";
 import styles from "./Bar.module.css";
 import { dtf, t } from "../../lib/i18n";
@@ -50,7 +51,7 @@ export function WorldClockBar({ config }: { config: WorldClockConfig }) {
     >
       {cities.map((c) => (
         <span key={`${c.label}-${c.tz}`} className={styles.city}>
-          <span className={styles.label}>{c.label}</span>
+          <span className={`${styles.label} ${LK.label}`}>{c.label}</span>
           <span className={styles.time}>{formatter(c.tz).format(now)}</span>
         </span>
       ))}

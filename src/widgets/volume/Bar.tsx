@@ -4,6 +4,7 @@ import { togglePopup } from "../../lib/popup";
 import { useService } from "../../lib/useService";
 import { SpeakerIcon } from "../icons";
 import { Dim, Meter, Tile } from "../ui";
+import { LK } from "../look";
 import styles from "./Bar.module.css";
 import { pct, t } from "../../lib/i18n";
 
@@ -106,13 +107,13 @@ export function VolumeBar() {
         {/* Aygıt adı: çıkış / mikrofon paneli (8.5). */}
         <button
           type="button"
-          className={styles.device}
+          className={`${styles.device} ${LK.secondary}`}
           title={t("Çıkış aygıtı ve mikrofon")}
           onClick={(e) => togglePopup("volume", e.currentTarget.closest("[data-volume-tile]")!)}
         >
           {audio.device}
         </button>
-        <span className={styles.percent}>{shown}</span>
+        <span className={`${styles.percent} ${LK.label}`}>{shown}</span>
       </div>
       <div
         className={styles.track}

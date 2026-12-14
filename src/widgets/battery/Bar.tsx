@@ -6,6 +6,7 @@ import { togglePopup } from "../../lib/popup";
 import { useService } from "../../lib/useService";
 import { BoltIcon, LeafIcon } from "../icons";
 import { Tile } from "../ui";
+import type { BatteryConfig } from "./index";
 import styles from "./Bar.module.css";
 import { t } from "../../lib/i18n";
 
@@ -79,7 +80,14 @@ function useFullSheen(full: boolean) {
   return full ? n : 0;
 }
 
-export function BatteryBar() {
+/** Kalan süre "2:35" (saat:dakika); prizde ya da bilinmiyorsa yok. */
+function timeLeft(seconds: number | null | undefined) {
+  if (seconds == null || seconds <= 0) return null;
+  const min = Math.round(seconds / 60);
+  return `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")}`;
+}
+
+export function BatteryBar({ config }: { config: BatteryConfig }) {
   const power = useService(commands.getPower, events.power);
   const pulse = usePlugPulse(power?.plugged);
   const full = !!power && power.plugged && !power.charging && power.percent >= 100;
@@ -89,6 +97,8 @@ export function BatteryBar() {
   if (!power) return null;
 
   const pct = Math.min(Math.max(power.percent, 0), 100);
+  const showPercent = config.showPercent ?? true;
+  const left = config.showTimeLeft && !power.plugged ? timeLeft(power.secondsLeft) : null;
   // Öncelik: prizde (yeşil) > kritik ≤%10 (kırmızı) > tasarruf (sarı) > <%30 (turuncu).
   const level = power.plugged
     ? "plugged"
@@ -120,6 +130,7 @@ export function BatteryBar() {
       data-level={level}
       data-charging={power.charging || undefined}
       data-full={full || undefined}
+      data-timeleft={left ? true : undefined}
       style={{ "--level": `${pct}%` } as CSSProperties}
       title={t("Pil %{p} — {state}\nSağ tık: pil ayarları", { p: power.percent, state })}
       aria-label={t("Pil yüzde {p}, {state}", { p: power.percent, state })}
@@ -137,12 +148,17 @@ export function BatteryBar() {
       {pulse > 0 && <span key={pulse} className={styles.shine} aria-hidden />}
       {sheen > 0 && <span key={`s${sheen}`} className={styles.sheen} aria-hidden />}
       {/* Sayı iki kat: sıvının üstünde açık, içinde koyu (kırpılarak). */}
-      <span className={styles.number} aria-hidden>
-        {pct}
-      </span>
-      <span className={`${styles.number} ${styles.inLiquid}`} aria-hidden>
-        {pct}
-      </span>
+      {showPercent && (
+        <>
+          <span className={styles.number} aria-hidden>
+            {pct}
+          </span>
+          <span className={`${styles.number} ${styles.inLiquid}`} aria-hidden>
+            {pct}
+          </span>
+        </>
+      )}
+      {left && <span className={styles.timeLeft}>{left}</span>}
       {power.plugged ? (
         <BoltIcon key={pulse} size={10} className={styles.badge} />
       ) : (

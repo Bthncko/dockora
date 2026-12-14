@@ -37,6 +37,8 @@ export interface WidgetDefinition<C = unknown> {
     { width: number; height: number } | ((page?: string) => { width: number; height: number });
   defaultConfig: C;
   Settings?: FC<{ config: C; onChange(c: C): void }>;
+  /** Ayarlar → Araçlar → Görünüm panelindeki araca özel seçenekler (satırlar). */
+  Options?: FC<{ config: C; onChange(c: C): void }>;
 }
 
 export type DockSection = "left" | "center" | "right";

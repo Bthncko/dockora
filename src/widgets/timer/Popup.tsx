@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { commands, events, report } from "../../lib/ipc";
+import { useConfig } from "../../lib/store";
 import { useService } from "../../lib/useService";
 import { PanelHeader } from "../ui/panel";
 import { format, idle, remainingMs, useNow } from "./clock";
@@ -18,6 +19,7 @@ export function TimerPopup() {
   const running = timer?.endsAt != null;
   const now = useNow(running);
   const [custom, setCustom] = useState("");
+  const isl = useConfig()?.flyouts.island;
   if (!timer) return null;
 
   const resting = idle(timer);
@@ -70,6 +72,30 @@ export function TimerPopup() {
           {t("Başlat")}
         </button>
       </form>
+
+      <div className={styles.actions}>
+        <button
+          type="button"
+          className={styles.secondary}
+          title={`${isl?.pomodoroFocusMin ?? 25} / ${isl?.pomodoroBreakMin ?? 5} ${t("dk")}`}
+          onClick={() =>
+            commands
+              .timerStartPomodoro(isl?.pomodoroFocusMin ?? 25, isl?.pomodoroBreakMin ?? 5)
+              .catch(report("timer_start_pomodoro"))
+          }
+        >
+          {t("Pomodoro")}
+        </button>
+        {isl?.enabled && isl.liveStopwatch && (
+          <button
+            type="button"
+            className={styles.secondary}
+            onClick={() => commands.stopwatchControl("start").catch(report("stopwatch_control"))}
+          >
+            {t("Kronometre")}
+          </button>
+        )}
+      </div>
 
       <div className={styles.actions}>
         {running ? (

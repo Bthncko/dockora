@@ -9,7 +9,10 @@ import { useService } from "../lib/useService";
 import { Glass } from "./Glass";
 import { startConfigSync, useConfig } from "../lib/store";
 import { applyTheme } from "../lib/theme";
+import { useAccentSource, useScheme } from "../lib/themeEnv";
 import { registry } from "../widgets/registry";
+import { dockCss, useAverageColor } from "./dock/style";
+import { useCompact, useReportBarBox } from "./dock/layoutHooks";
 import type { DockSection } from "../widgets/types";
 import styles from "./DockWindow.module.css";
 
@@ -97,53 +100,8 @@ function useReportPointer() {
   }, []);
 }
 
-/** Uygulama ikonlarına en az bırakılacak yer (dört küçük ikon, CSS piksel). */
-const APPS_MIN = 120;
-
-/**
- * Sıkışık mod: widget'lar çubuğa sığmıyorsa (çok widget ya da büyük boyut
- * ayarı) `html[data-compact]`; geniş karolar ikincil yazılarını gizler (ses
- * aygıtı adı, hava durumu açıklaması, AI etiketleri, dar müzik başlığı).
- *
- * Karar her zaman sıkışık OLMAYAN hâlin ölçüsüyle verilir (öznitelik ölçüm
- * için anlık kaldırılıp geri konur; aynı karede, titreme yok): böylece mod
- * kendi etkisiyle gidip gelmez. Uygulamalar küçülüp kaydığı için onların
- * yerine `APPS_MIN` sayılır.
- */
-function useCompact(bar: React.RefObject<HTMLDivElement | null>, layoutKey: string) {
-  useLayoutEffect(() => {
-    const el = bar.current;
-    if (!el) return;
-    const html = document.documentElement;
-    const measure = () => {
-      html.removeAttribute("data-compact");
-      const sections = [...el.querySelectorAll<HTMLElement>("[data-section]")];
-      const need = sections.reduce((sum, section) => {
-        const gap = parseFloat(getComputedStyle(section).columnGap) || 0;
-        const widths = [...section.children]
-          .map((c) =>
-            (c as HTMLElement).dataset.widget === "apps"
-              ? APPS_MIN
-              : (c as HTMLElement).offsetWidth,
-          )
-          .filter((w) => w > 0);
-        return sum + widths.reduce((s, w) => s + w, 0) + gap * Math.max(widths.length - 1, 0);
-      }, 0);
-      const cs = getComputedStyle(el);
-      const room =
-        el.clientWidth -
-        parseFloat(cs.paddingLeft) -
-        parseFloat(cs.paddingRight) -
-        (parseFloat(cs.columnGap) || 0) * (sections.length - 1);
-      if (need > room) html.setAttribute("data-compact", "");
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    for (const s of el.querySelectorAll("[data-section]")) ro.observe(s);
-    return () => ro.disconnect();
-  }, [bar, layoutKey]);
-}
+/** Dock sayfasında ölçü / öznitelikler belgenin köküne yazılır. */
+const DOCUMENT_HOST = { current: document.documentElement };
 
 startConfigSync();
 
@@ -156,20 +114,25 @@ export function DockWindow() {
     ? SECTIONS.map((s) => config.layout[s].map((r) => r.id).join(",")).join("|") +
       `@${config.theme.scale}`
     : "";
-  useCompact(barRef, layoutKey);
+  useCompact(barRef, layoutKey, DOCUMENT_HOST);
+  useReportBarBox(barRef, config?.theme.dock?.width ?? "full", DOCUMENT_HOST);
   const service = useService(commands.getBackdrop, events.backdrop) ?? null;
   // Düz zemin (7.9): duvar kâğıdı şeridi kullanılmaz; çubuk mat ve opak (DockWindow.module.css).
   const flat = config?.theme.glass === "flat";
   const backdrop = flat ? null : service;
   const luma = backdrop?.luma;
-  const systemAccent = useService(commands.getSystemAccent, events.accent);
+  const dockBg = config?.theme.dock?.background;
+  const backdropAvg = useAverageColor(backdrop?.image ?? null, dockBg === "tinted");
+  const systemAccent = useAccentSource(config?.theme);
+  const scheme = useScheme(config?.theme);
 
   const [fullscreen, setFullscreen] = useState(false);
   const [autoHidden, setAutoHidden] = useState(false);
 
   useEffect(() => {
-    if (config) applyTheme(config.theme, { luma, systemAccent, zoomDocument: true });
-  }, [config?.theme, luma, systemAccent]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (config)
+      applyTheme(config.theme, { luma, systemAccent, scheme, zoomDocument: true, backdropAvg });
+  }, [config?.theme, luma, systemAccent, scheme, backdropAvg]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Tam ekrana girerken çubuk aşağı kayar; Rust dock'u ancak sonra arkaya alır.
   useEffect(() => {
@@ -193,10 +156,12 @@ export function DockWindow() {
       data-fullscreen={fullscreen || undefined}
       data-autohidden={autoHidden || undefined}
     >
+      <DockCss css={config?.theme.dock?.customCss ?? ""} />
       <div
         ref={barRef}
         className={styles.bar}
         data-hit
+        data-dock-bar
         // Widget'ların kendi sağ tık menüleri varsa onlar önce davranır.
         onContextMenu={(e) => {
           if (e.defaultPrevented) return;
@@ -217,6 +182,12 @@ export function DockWindow() {
       </div>
     </div>
   );
+}
+
+/** `theme.dock.customCss`: süzülmüş (sanitizeCss) özel stil, dock penceresine. */
+function DockCss({ css }: { css: string }) {
+  const clean = dockCss(css);
+  return clean ? <style>{clean}</style> : null;
 }
 
 function Section({

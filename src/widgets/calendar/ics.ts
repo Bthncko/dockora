@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import ICAL from "ical.js";
 import { commands } from "../../lib/ipc";
 import { t } from "../../lib/i18n";
+import { findMeetingLink } from "./meeting";
 
 // ICS aboneliği (bölüm 6.4). İndirme Rust'ta (Google'ın yanıtında CORS yok),
 // ayrıştırma burada `ical.js` ile.
@@ -26,6 +27,8 @@ export type CalEvent = {
   end: Date;
   allDay: boolean;
   location: string;
+  /** Açıklama / konum / URL'de bulunan Meet, Zoom ya da Teams adresi (gizli: günlüğe yazılmaz). */
+  link: string | null;
   /** Hangi abonelikten (renk için). */
   source: number;
 };
@@ -215,6 +218,12 @@ function add(
     end,
     allDay: startTime.isDate,
     location: item.location || "",
+    link: findMeetingLink(
+      String(item.component.getFirstPropertyValue("x-google-conference") ?? ""),
+      String(item.component.getFirstPropertyValue("url") ?? ""),
+      item.location,
+      item.description,
+    ),
     source,
   });
 }

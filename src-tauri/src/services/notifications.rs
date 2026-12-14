@@ -20,6 +20,11 @@
 //!   metin = kapalı, değer yok = açık (Ayarlar'dan açıp kapatarak bu makinede
 //!   doğrulandı, 2026-11-17). Önceki değerler diske yazılır, kutucuklar gibi
 //!   geri yüklenir. Aramalar / alarmlar (zil sesi) Windows'ta kalır.
+//! - Ada (Dynamic Island) açıkken bildirim nereye gider (`delivery`): kart, adadan
+//!   "damla" ya da ikisi (`island.notify_target`). Tam ekranda ada gizlidir; oyun modu
+//!   yalnızca izin listesindeki uygulamaların (`game_notify_apps`) damlasını kısa gösterir.
+//!   Bildirim metni hiçbir yere yazılmaz / loglanmaz; diskte yalnızca uygulama adı ve
+//!   AUMID'ler durur (`notification-apps.json`, ayarlardaki seçim listesi için).
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -27,7 +32,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Mutex, OnceLock, mpsc};
 use std::time::{Duration, Instant};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter};
 use windows::Foundation::TypedEventHandler;
 use windows::UI::Notifications::Management::{
@@ -49,12 +54,17 @@ use windows_registry::CURRENT_USER;
 
 pub const NOTIFY_SHOW: &str = "notify://show";
 pub const NOTIFY_GONE: &str = "notify://gone";
+/// Yalnızca ada penceresine: bildirim damlası (`IslandDrop`).
+pub const ISLAND_NOTICE: &str = "island://notice";
 
 const SETTINGS_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Notifications\Settings";
 const SHOW_BANNER: &str = "ShowBanner";
 const SAVED_FILE: &str = "notification-banners.json";
 const SOUND_FILE: &str = "SoundFile";
 const SAVED_SOUNDS_FILE: &str = "notification-sounds.json";
+const APPS_FILE: &str = "notification-apps.json";
+/// Ayarlardaki seçim listesi için hatırlanan son uygulama sayısı.
+const MAX_APPS: usize = 16;
 /// Art arda gelen bildirimlerde (ör. birkaç mesaj birden) tek ses.
 const SOUND_GAP: Duration = Duration::from_millis(1200);
 /// Bir okuma (`GetNotificationsAsync`) arka planda ~150-200 ms işlemci harcıyor:
@@ -71,13 +81,40 @@ const FOLLOWUP: Duration = Duration::from_secs(1);
 #[derive(Serialize, Clone)]
 pub struct Notice {
     pub id: u32,
+    /// Gönderen uygulamanın AUMID'si (yerel kartlarda boş).
+    pub aumid: String,
     pub app: String,
     pub icon: Option<String>,
     pub title: String,
     pub body: String,
 }
 
+/// Bildirim gönderdiği görülen uygulama (ayarlardaki oyun modu listesi için).
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+pub struct SeenApp {
+    pub aumid: String,
+    pub name: String,
+}
+
+/// Ayarlardaki seçim satırı: görülen uygulama + simgesi.
+#[derive(Serialize, Clone)]
+pub struct RecentApp {
+    pub aumid: String,
+    pub name: String,
+    pub icon: Option<String>,
+}
+
+/// Adadan gelen damla: bildirim + oyun modunda mı (ada tam ekranda gizliydi).
+#[derive(Serialize, Clone)]
+struct IslandDrop {
+    #[serde(flatten)]
+    notice: Notice,
+    game: bool,
+}
+
 struct State {
+    apps_path: PathBuf,
+    apps: Vec<SeenApp>,
     saved_path: PathBuf,
     /// AUMID → kutucuğu kapatmadan önceki `ShowBanner` (`None`: değer yoktu).
     saved: HashMap<String, Option<u32>>,
@@ -109,6 +146,11 @@ fn with<R>(f: impl FnOnce(&mut State) -> R) -> Option<R> {
 pub fn spawn(app: &AppHandle, config_dir: PathBuf, enabled: bool) {
     let saved_path = config_dir.join(SAVED_FILE);
     let sounds_path = config_dir.join(SAVED_SOUNDS_FILE);
+    let apps_path = config_dir.join(APPS_FILE);
+    let apps = std::fs::read_to_string(&apps_path)
+        .ok()
+        .and_then(|t| serde_json::from_str::<Vec<SeenApp>>(&t).ok())
+        .unwrap_or_default();
     let sounds = std::fs::read_to_string(&sounds_path)
         .ok()
         .and_then(|t| serde_json::from_str::<HashMap<String, Option<String>>>(&t).ok())
@@ -122,6 +164,8 @@ pub fn spawn(app: &AppHandle, config_dir: PathBuf, enabled: bool) {
         .map(|(k, v)| (k.to_lowercase(), v))
         .collect();
     *STATE.lock().unwrap_or_else(|e| e.into_inner()) = Some(State {
+        apps_path,
+        apps,
         saved_path,
         saved,
         sounds_path,
@@ -175,6 +219,154 @@ pub fn set_own_sound(on: bool) {
 /// Çıkışta: dock yokken bildirimler yine Windows'ta görünsün.
 pub fn shutdown() {
     restore_all();
+}
+
+// --- görülen uygulamalar -------------------------------------------------------------
+
+/// `aumid`'i listenin başına alır (yoksa ekler, adı günceller); değiştiyse `true`.
+fn push_recent(list: &mut Vec<SeenApp>, aumid: &str, name: &str) -> bool {
+    let lower = aumid.to_lowercase();
+    if let Some(i) = list.iter().position(|a| a.aumid.to_lowercase() == lower) {
+        if i == 0 && (name.is_empty() || list[0].name == name) {
+            return false;
+        }
+        let mut app = list.remove(i);
+        if !name.is_empty() {
+            app.name = name.to_string();
+        }
+        list.insert(0, app);
+        return true;
+    }
+    list.insert(
+        0,
+        SeenApp {
+            aumid: aumid.to_string(),
+            name: name.to_string(),
+        },
+    );
+    list.truncate(MAX_APPS);
+    true
+}
+
+/// Bildirim gönderen uygulamayı hatırla (Windows'un sistem bildirimleri hariç).
+fn remember(aumid: &str, name: &str) {
+    if excluded(aumid) {
+        return;
+    }
+    with(|s| {
+        if push_recent(&mut s.apps, aumid, name)
+            && let Ok(text) = serde_json::to_string(&s.apps)
+            && let Err(e) = std::fs::write(&s.apps_path, text)
+        {
+            eprintln!("[notify] uygulama listesi kaydedilemedi: {e}");
+        }
+    });
+}
+
+/// Ayarlar: son bildirim gönderen uygulamalar (yeniden eskiye), simgeleriyle.
+pub fn recent_apps() -> Vec<RecentApp> {
+    crate::win::com_mta();
+    let apps = with(|s| s.apps.clone()).unwrap_or_default();
+    apps.into_iter()
+        .map(|a| {
+            let icon = with(|s| s.icons.get(&a.aumid).cloned())
+                .flatten()
+                .unwrap_or_else(|| {
+                    let icon = super::icons::shell_info(Some(&a.aumid), None).icon;
+                    with(|s| s.icons.insert(a.aumid.clone(), icon.clone()));
+                    icon
+                });
+            RecentApp {
+                aumid: a.aumid,
+                name: a.name,
+                icon,
+            }
+        })
+        .collect()
+}
+
+// --- teslimat ----------------------------------------------------------------------------
+
+/// Bir bildirimin nereye gideceği.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Delivery {
+    pub card: bool,
+    pub island: bool,
+    /// Ada tam ekranda gizli, damla oyun modunda gösteriliyor.
+    pub game: bool,
+}
+
+/// Ada kapalıyken ya da hedef "kart" iken bugünkü davranış: kart, özel tam ekran oyunda
+/// (`unsafe_cards`) yok. Ada açık ve hedef "ada" / "ikisi" iken: tam ekranda hiçbir şey
+/// görünmez, yalnızca izin listesindeki (`allowed`) uygulamanın damlası kısa görünür.
+/// `fullscreen`: ada gizlenecek durum (tam ekran / sunum).
+pub fn delivery(
+    target: &str,
+    island_on: bool,
+    fullscreen: bool,
+    unsafe_cards: bool,
+    allowed: bool,
+) -> Delivery {
+    let (card, island) = match target {
+        "island" if island_on => (false, true),
+        "both" if island_on => (true, true),
+        _ => {
+            return Delivery {
+                card: !unsafe_cards,
+                island: false,
+                game: false,
+            };
+        }
+    };
+    if fullscreen {
+        let show = allowed && !unsafe_cards;
+        return Delivery {
+            card: false,
+            island: show,
+            game: show,
+        };
+    }
+    Delivery {
+        card,
+        island,
+        game: false,
+    }
+}
+
+fn deliver(app: &AppHandle, notice: Notice) {
+    let f = crate::services::flyout_profiles::effective(app);
+    let on = f.enabled && f.island.enabled;
+    let allowed = f
+        .island
+        .game_notify_apps
+        .iter()
+        .any(|a| a.eq_ignore_ascii_case(&notice.aumid));
+    let d = delivery(
+        &f.island.notify_target,
+        on,
+        on && crate::win::island::fullscreen_now(),
+        crate::win::flyout::cards_unsafe(),
+        allowed,
+    );
+    if d.card {
+        crate::win::notify::before_show(app);
+        let _ = app.emit(NOTIFY_SHOW, notice.clone());
+    }
+    if d.island {
+        let _ = app.emit_to(
+            crate::win::flyout::LABEL,
+            ISLAND_NOTICE,
+            IslandDrop {
+                notice: notice.clone(),
+                game: d.game,
+            },
+        );
+    }
+    if (d.card || d.island)
+        && let Some(aumid) = with(|s| s.senders.get(&notice.id).cloned()).flatten()
+    {
+        play_sound(&aumid);
+    }
 }
 
 // --- Windows kutucukları ---------------------------------------------------------------
@@ -460,6 +652,11 @@ fn run(app: AppHandle) {
     let mut seen: HashSet<u32> = HashSet::new();
     if let Ok(list) = toasts(&listener) {
         seen = list.iter().filter_map(|n| n.Id().ok()).collect();
+        // Merkezde duran bildirimlerin uygulamaları da seçim listesine girer (metin okunmaz).
+        for n in &list {
+            let (aumid, name) = sender(n);
+            remember(&aumid, &name);
+        }
         primed = true;
     }
     let idle = if events || watching {
@@ -487,16 +684,13 @@ fn run(app: AppHandle) {
             let Ok(id) = n.Id() else { continue };
             now.insert(id);
             // Özel tam ekran oyunda kart oyunu küçültür: bildirim merkezde kalır.
-            if primed
-                && !seen.contains(&id)
-                && !crate::win::flyout::cards_unsafe()
-                && let Some(notice) = notice(n, id)
-            {
-                crate::win::notify::before_show(&app);
-                let _ = app.emit(NOTIFY_SHOW, notice);
-                if let Some(aumid) = with(|s| s.senders.get(&id).cloned()).flatten() {
-                    play_sound(&aumid);
+            if primed && !seen.contains(&id) {
+                if let Some(notice) = notice(n, id) {
+                    deliver(&app, notice);
                 }
+            } else if !primed {
+                let (aumid, name) = sender(n);
+                remember(&aumid, &name);
             }
         }
         // Bildirim merkezinden silinen (ya da orada tıklanan) bildirimin kartı da gitsin.
@@ -575,17 +769,30 @@ fn toasts(listener: &UserNotificationListener) -> windows::core::Result<Vec<User
     Ok(view.into_iter().collect())
 }
 
-/// Yeni bildirim → kart. Kutucuğunu Windows gösteriyorsa `None`.
-fn notice(n: &UserNotification, id: u32) -> Option<Notice> {
-    if !ENABLED.load(Ordering::Relaxed) {
-        return None;
-    }
+/// Bildirimi gönderen uygulama: (AUMID, görünen ad).
+fn sender(n: &UserNotification) -> (String, String) {
     let info = n.AppInfo().ok();
     let aumid = info
         .as_ref()
         .and_then(|i| i.AppUserModelId().ok())
         .map(|h| h.to_string())
         .unwrap_or_default();
+    let name = info
+        .as_ref()
+        .and_then(|i| i.DisplayInfo().ok())
+        .and_then(|d| d.DisplayName().ok())
+        .map(|h| h.to_string())
+        .unwrap_or_default();
+    (aumid, name)
+}
+
+/// Yeni bildirim → kart / damla. Kutucuğunu Windows gösteriyorsa `None`.
+fn notice(n: &UserNotification, id: u32) -> Option<Notice> {
+    let (aumid, app_name) = sender(n);
+    remember(&aumid, &app_name);
+    if !ENABLED.load(Ordering::Relaxed) {
+        return None;
+    }
     let ours = with(|s| s.saved.contains_key(&aumid.to_lowercase())).unwrap_or(false);
     if !ours {
         // İlk kez görülen uygulama: bunu Windows gösterdi, sonrakiler bizim.
@@ -606,12 +813,6 @@ fn notice(n: &UserNotification, id: u32) -> Option<Notice> {
                 .collect()
         })
         .unwrap_or_default();
-    let app_name = info
-        .as_ref()
-        .and_then(|i| i.DisplayInfo().ok())
-        .and_then(|d| d.DisplayName().ok())
-        .map(|h| h.to_string())
-        .unwrap_or_default();
     let icon = with(|s| s.icons.get(&aumid).cloned())
         .flatten()
         .unwrap_or_else(|| {
@@ -623,6 +824,7 @@ fn notice(n: &UserNotification, id: u32) -> Option<Notice> {
     let mut texts = texts.into_iter();
     Some(Notice {
         id,
+        aumid,
         app: app_name,
         icon,
         title: texts.next().unwrap_or_default(),
@@ -643,6 +845,31 @@ pub fn show_local(app: &AppHandle, app_name: &str, title: &str, body: &str) {
     }
 }
 
+/// Ayarlar → "Dene": örnek bildirim, seçili hedefe göre (kart / ada damlası / ikisi).
+pub fn show_test(app: &AppHandle, app_name: &str, title: &str, body: &str, silent: bool) {
+    let id = LOCAL_ID.fetch_add(1, Ordering::Relaxed);
+    deliver(
+        app,
+        Notice {
+            id,
+            aumid: String::new(),
+            app: app_name.to_string(),
+            icon: None,
+            title: title.to_string(),
+            body: body.to_string(),
+        },
+    );
+    if !silent {
+        unsafe {
+            let _ = PlaySoundW(
+                windows::core::w!("Notification.Default"),
+                None,
+                SND_ALIAS | SND_ASYNC | SND_NODEFAULT,
+            );
+        }
+    }
+}
+
 /// Yalnızca kart (ses yok): ayarlardaki "Dene"nin sessiz hâli.
 pub fn show_card(app: &AppHandle, app_name: &str, title: &str, body: &str) {
     let id = LOCAL_ID.fetch_add(1, Ordering::Relaxed);
@@ -651,6 +878,7 @@ pub fn show_card(app: &AppHandle, app_name: &str, title: &str, body: &str) {
         NOTIFY_SHOW,
         Notice {
             id,
+            aumid: String::new(),
             app: app_name.to_string(),
             icon: None,
             title: title.to_string(),
@@ -684,5 +912,84 @@ mod sound_tests {
         assert!(!is_silent(
             r#"<toast><audio src="a"/><x silent="true"/></toast>"#
         ));
+    }
+}
+
+#[cfg(test)]
+mod delivery_tests {
+    use super::{Delivery, SeenApp, delivery, push_recent};
+
+    const CARD: Delivery = Delivery {
+        card: true,
+        island: false,
+        game: false,
+    };
+    const NONE: Delivery = Delivery {
+        card: false,
+        island: false,
+        game: false,
+    };
+
+    #[test]
+    fn default_target_keeps_cards() {
+        assert_eq!(delivery("card", true, false, false, false), CARD);
+        assert_eq!(delivery("card", true, true, false, true), CARD);
+        // Özel tam ekran oyunda kart yok (eski davranış).
+        assert_eq!(delivery("card", true, true, true, false), NONE);
+        // Ada kapalıyken hedef ne olursa olsun kart.
+        assert_eq!(delivery("island", false, false, false, false), CARD);
+        assert_eq!(delivery("both", false, false, false, true), CARD);
+        // Bilinmeyen değer kart sayılır.
+        assert_eq!(delivery("?", true, false, false, false), CARD);
+    }
+
+    #[test]
+    fn island_and_both() {
+        let island = Delivery {
+            card: false,
+            island: true,
+            game: false,
+        };
+        let both = Delivery {
+            card: true,
+            island: true,
+            game: false,
+        };
+        assert_eq!(delivery("island", true, false, false, false), island);
+        assert_eq!(delivery("both", true, false, false, false), both);
+    }
+
+    #[test]
+    fn game_mode_allows_only_listed_apps() {
+        let game = Delivery {
+            card: false,
+            island: true,
+            game: true,
+        };
+        for target in ["island", "both"] {
+            assert_eq!(delivery(target, true, true, false, true), game);
+            assert_eq!(delivery(target, true, true, false, false), NONE);
+            // Pencere oyunu küçülteceği için izinli uygulama da gösterilmez.
+            assert_eq!(delivery(target, true, true, true, true), NONE);
+        }
+    }
+
+    #[test]
+    fn recent_apps_most_recent_first() {
+        let mut l: Vec<SeenApp> = Vec::new();
+        assert!(push_recent(&mut l, "A!App", "Alfa"));
+        assert!(push_recent(&mut l, "B!App", "Beta"));
+        assert_eq!(l[0].aumid, "B!App");
+        // Aynı uygulama (harf farkı) tekrar öne gelir, kopya olmaz.
+        assert!(push_recent(&mut l, "a!app", "Alfa"));
+        assert_eq!(l.len(), 2);
+        assert_eq!(l[0].name, "Alfa");
+        // En öndekinin yeniden eklenmesi değişiklik sayılmaz.
+        assert!(!push_recent(&mut l, "A!App", "Alfa"));
+        assert!(!push_recent(&mut l, "A!App", ""));
+        for i in 0..40 {
+            push_recent(&mut l, &format!("X{i}!App"), "x");
+        }
+        assert_eq!(l.len(), super::MAX_APPS);
     }
 }

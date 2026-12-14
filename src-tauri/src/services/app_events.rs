@@ -100,6 +100,8 @@ unsafe extern "system" fn on_event(
     }
     if event == EVENT_SYSTEM_FOREGROUND {
         crate::win::appbar::on_foreground_changed();
+        crate::win::island::tick();
+        super::flyout_profiles::poke();
     }
     let relevant = match event {
         EVENT_SYSTEM_FOREGROUND => true,

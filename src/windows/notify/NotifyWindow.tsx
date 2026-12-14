@@ -11,7 +11,7 @@ import {
 import { useReducedMotion } from "../../lib/motion";
 import { startConfigSync, useConfig } from "../../lib/store";
 import { applyTheme, glassAlpha, uiScale } from "../../lib/theme";
-import { useService } from "../../lib/useService";
+import { useAccentSource, useScheme } from "../../lib/themeEnv";
 import { BellIcon, CloseIcon } from "../../widgets/icons";
 import styles from "./NotifyWindow.module.css";
 import { t } from "../../lib/i18n";
@@ -47,7 +47,8 @@ function parseAnchor(anchor: NotifyAnchor | undefined) {
  */
 export function NotifyWindow() {
   const config = useConfig();
-  const systemAccent = useService(commands.getSystemAccent, events.accent);
+  const systemAccent = useAccentSource(config?.theme);
+  const scheme = useScheme(config?.theme);
   const [cards, setCards] = useState<Card[]>([]);
   const [hover, setHover] = useState(false);
   const [backdrop, setBackdrop] = useState<NotifyBackdrop | null>(null);
@@ -59,8 +60,8 @@ export function NotifyWindow() {
   const posKey = pos ? `${pos.anchor}:${pos.x}:${pos.y}` : "";
 
   useEffect(() => {
-    if (config) applyTheme(config.theme, { systemAccent });
-  }, [config?.theme, systemAccent]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (config) applyTheme(config.theme, { systemAccent, scheme });
+  }, [config?.theme, systemAccent, scheme]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const dismiss = (id: number) => {
     setCards((cs) => cs.map((c) => (c.id === id ? { ...c, leaving: true } : c)));
@@ -190,7 +191,7 @@ export function NotifyWindow() {
           "--glass-w": `${backdrop.width}px`,
           "--glass-h": `${backdrop.height}px`,
           "--glass-x": `${{ left: 0, center: (WIDTH - backdrop.width) / 2, right: WIDTH - backdrop.width }[h]}px`,
-          "--panel-alpha": glassAlpha(config.theme, backdrop.luma).toFixed(3),
+          "--panel-alpha": glassAlpha(config.theme, backdrop.luma, scheme).toFixed(3),
         } as CSSProperties)
       : undefined;
 

@@ -28,7 +28,11 @@
   box-shadow: inset 0 0 0 1px var(--hairline);
 }
 
+/* Renkli karo koyu / doygun olduğundan yazısı her takımda açık kalır. */
 .tinted {
+  --text: rgba(255, 255, 255, 0.94);
+  --text-2: rgba(255, 255, 255, 0.62);
+  --text-3: rgba(255, 255, 255, 0.38);
   background-image: linear-gradient(
     160deg,
     color-mix(in srgb, var(--tile-color) 92%, white),

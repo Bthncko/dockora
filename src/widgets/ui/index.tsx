@@ -42,6 +42,8 @@ export function Tile({
   return createElement(as, {
     ...rest,
     ...(as === "button" ? { type: rest.type ?? "button" } : {}),
+    "data-tile": "",
+    "data-variant": variant,
     className: cx(styles.tile, styles[variant], interactive && styles.interactive, className),
     style: color ? ({ ...style, "--tile-color": color } as CSSProperties) : style,
   });

@@ -10,12 +10,13 @@ import { Calendar } from "./settings/Calendar";
 import { Flyouts } from "./settings/Flyouts";
 import { General } from "./settings/General";
 import { Music } from "./settings/Music";
+import { Themes } from "./settings/Themes";
 import { Weather } from "./settings/Weather";
 import { Widgets } from "./settings/Widgets";
 import styles from "./settings/Settings.module.css";
 import { appName, t } from "../lib/i18n";
 
-startConfigSync();
+startConfigSync({ raw: true });
 
 const PAGES: { id: string; label: string; Page: FC<{ config: Config }> }[] = [
   {
@@ -24,6 +25,13 @@ const PAGES: { id: string; label: string; Page: FC<{ config: Config }> }[] = [
       return t("Görünüm");
     },
     Page: Appearance,
+  },
+  {
+    id: "themes",
+    get label() {
+      return t("Temalar");
+    },
+    Page: Themes,
   },
   {
     id: "widgets",

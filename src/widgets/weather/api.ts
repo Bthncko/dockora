@@ -9,6 +9,9 @@ export type CurrentWeather = {
   temperature: number;
   code: number;
   isDay: boolean;
+  /** Bağıl nem (%) ve rüzgâr hızı (C: km/sa, F: mil/sa); eski önbellekte yok. */
+  humidity?: number;
+  wind?: number;
   /** Verinin alındığı an (ms). */
   fetchedAt: number;
 };
@@ -23,9 +26,15 @@ export async function fetchCurrent(p: WeatherParams): Promise<CurrentWeather> {
   const url = new URL("https://api.open-meteo.com/v1/forecast");
   url.searchParams.set("latitude", String(p.lat));
   url.searchParams.set("longitude", String(p.lon));
-  url.searchParams.set("current", "temperature_2m,weather_code,is_day");
+  url.searchParams.set(
+    "current",
+    "temperature_2m,weather_code,is_day,relative_humidity_2m,wind_speed_10m",
+  );
   url.searchParams.set("timezone", "auto");
-  if (p.unit === "F") url.searchParams.set("temperature_unit", "fahrenheit");
+  if (p.unit === "F") {
+    url.searchParams.set("temperature_unit", "fahrenheit");
+    url.searchParams.set("wind_speed_unit", "mph");
+  }
 
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Open-Meteo ${res.status}`);
@@ -38,6 +47,8 @@ export async function fetchCurrent(p: WeatherParams): Promise<CurrentWeather> {
     temperature: c.temperature_2m,
     code: c.weather_code,
     isDay: c.is_day !== 0,
+    humidity: typeof c.relative_humidity_2m === "number" ? c.relative_humidity_2m : undefined,
+    wind: typeof c.wind_speed_10m === "number" ? c.wind_speed_10m : undefined,
     fetchedAt: Date.now(),
   };
   writeCache(cacheKey(p), weather);
@@ -187,4 +198,22 @@ function writeCache(key: string, value: unknown) {
   } catch {
     // yazılamazsa sorun değil
   }
+}
+
+// --- yağmur uyarısı (ada, A8): önümüzdeki saatlerin 15 dakikalık yağışı ---------------
+
+/**
+ * `minutely_15` yağış yanıtı (ham JSON; ayrıştırma `windows/flyout/rainLogic.ts`). Zamanlar
+ * GMT (dilim sonu) olarak istenir, yerel saat dilimi hesabı gerekmez.
+ */
+export async function fetchRainRaw(p: Pick<WeatherParams, "lat" | "lon">): Promise<unknown> {
+  const url = new URL("https://api.open-meteo.com/v1/forecast");
+  url.searchParams.set("latitude", String(p.lat));
+  url.searchParams.set("longitude", String(p.lon));
+  url.searchParams.set("minutely_15", "precipitation,precipitation_probability");
+  url.searchParams.set("forecast_days", "2");
+  url.searchParams.set("timezone", "GMT");
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Open-Meteo ${res.status}`);
+  return res.json();
 }

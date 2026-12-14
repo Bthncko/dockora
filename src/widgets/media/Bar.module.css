@@ -12,7 +12,7 @@
 }
 
 /* Sıkışık mod (DockWindow → useCompact): dar karo, başlık kayan yazı gibi kesilir. */
-:global(html[data-compact]) .card {
+:global(:is(html, [data-dock-scope])[data-compact]) .card {
   min-width: 150px;
   max-width: 170px;
 }
@@ -76,7 +76,7 @@
 }
 
 .artist {
-  color: rgba(255, 255, 255, 0.75);
+  color: color-mix(in srgb, var(--text) 80%, transparent);
 }
 
 /* Sığmıyorsa: soldan hizala, kenarları soluklaştır, hover'da kaydır. */
