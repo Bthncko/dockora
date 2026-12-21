@@ -1,0 +1,56 @@
+//! Korece çevirileri: Türkçe kaynak metin → Korece. Eksik metin önce İngilizceye, o da
+//! yoksa Türkçeye düşer (`../i18n.rs`).
+
+/// Türkçe kaynak metin → çeviri. Sıra önemsiz; yeni satırlar sona eklenir.
+const TABLE: &[(&str, &str)] = &[
+    ("Bildirimler böyle görünür", "알림은 이렇게 표시됩니다"),
+    ("Uygulamaların bildirimleri bu kartlarla gelir. Tıklayınca uygulama açılır.", "앱 알림이 이런 카드로 표시됩니다. 클릭하면 앱이 열립니다."),
+    ("Ayarlar…", "설정…"),
+    ("Windows görev çubuğunu gizle", "Windows 작업 표시줄 숨기기"),
+    ("Çıkış", "종료"),
+    ("Dock'tan kaldır", "독에서 제거"),
+    ("Dock'a sabitle", "독에 고정"),
+    ("Pencereyi kapat", "창 닫기"),
+    ("Tüm pencereleri kapat ({n})", "모든 창 닫기 ({n})"),
+    ("Ses aygıtı", "오디오 장치"),
+    ("Sistem sesleri", "시스템 소리"),
+    ("Sık kullanılanlar", "자주 사용"),
+    ("Son kullanılanlar", "최근 사용"),
+    ("Görevler", "작업"),
+    ("{app} Spotify'a bağlandı. Bu sekmeyi kapatabilirsin.", "{app}이(가) Spotify에 연결되었습니다. 이 탭은 닫아도 됩니다."),
+    ("Spotify bağlantısı tamamlanmadı. {app} ayarlarından yeniden deneyebilirsin.", "Spotify 연결이 완료되지 않았습니다. {app} 설정에서 다시 시도할 수 있습니다."),
+    ("Zamanlayıcı", "타이머"),
+    ("Süre doldu", "시간 종료"),
+    ("{len} tamamlandı.", "{len} 완료."),
+    ("Odak bitti. {len} mola başladı.", "집중이 끝났습니다. {len} 휴식이 시작되었습니다."),
+    ("Mola bitti. {round}. tur, {len} odak başladı.", "휴식이 끝났습니다. {round}회차, {len} 집중이 시작되었습니다."),
+    ("Mola zamanı", "휴식 시간"),
+    ("Odak zamanı", "집중 시간"),
+    ("{s} sn", "{s}초"),
+    ("{m} dakika", "{m}분"),
+    ("{m} dk {s} sn", "{m}분 {s}초"),
+    ("Ayarlar", "설정"),
+    ("Mikrofon açık", "마이크 켜짐"),
+    ("Mikrofon kapalı", "마이크 음소거됨"),
+    ("Kamera kullanımda", "카메라 사용 중"),
+    ("Kamera kapandı", "카메라 꺼짐"),
+    ("Şarj takıldı", "충전기 연결됨"),
+    ("Şarj çıkarıldı", "충전기 분리됨"),
+    ("Bluetooth bağlandı", "Bluetooth 연결됨"),
+    ("Bluetooth ayrıldı", "Bluetooth 연결 끊김"),
+    ("İnternet geri geldi", "인터넷 다시 연결됨"),
+    ("İnternet koptu", "인터넷 연결 끊김"),
+    ("Giriş dili değişti", "입력 언어 변경됨"),
+    ("Ekran görüntüsü kaydedildi", "스크린샷 저장됨"),
+    ("Depolama aygıtı takıldı", "저장 장치 연결됨"),
+    ("Depolama aygıtı çıkarıldı", "저장 장치 제거됨"),
+    ("Sistem olayı", "시스템 이벤트"),
+    ("Pil çok az kaldı", "배터리 매우 부족"),
+    ("Pil azaldı", "배터리 부족"),
+    ("Açılışta başlat", "로그인 시 시작"),
+    ("Açılışta başlat (yalnızca kurulu sürüm)", "로그인 시 시작 (설치된 버전만)"),
+];
+
+pub fn lookup(tr: &str) -> Option<&'static str> {
+    TABLE.iter().find(|(key, _)| *key == tr).map(|(_, v)| *v)
+}

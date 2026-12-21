@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState, type CSSProperties } from "react";
+import { memo, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { createMagnifier, type Magnifier } from "../../lib/magnify";
 import { useReducedMotion } from "../../lib/motion";
 import { commands, events, report, type AppItem } from "../../lib/ipc";
@@ -69,7 +69,8 @@ function useLaunching() {
     return () => all.forEach((t) => window.clearTimeout(t));
   }, []);
 
-  const start = (id: string) => {
+  // Kararlı kimlik: `AppIcon` (memo) her çizimde yeniden çizilmesin.
+  const start = useCallback((id: string) => {
     setLaunching((s) => new Set(s).add(id));
     window.clearTimeout(timers.current.get(id));
     timers.current.set(
@@ -83,7 +84,7 @@ function useLaunching() {
         });
       }, LAUNCH_MS),
     );
-  };
+  }, []);
   return [launching, start] as const;
 }
 
@@ -139,7 +140,9 @@ function useIconSize(
         .reduce((sum, w) => sum + w + gap, 0);
       const room = section.clientWidth - others;
       const size = Math.floor((room + GAP) / Math.max(count, 1) - GAP);
-      setFit({ size: Math.max(MIN_ICON, Math.min(ICON, size)), room });
+      const next = { size: Math.max(MIN_ICON, Math.min(ICON, size)), room };
+      // Aynı ölçüde yeniden çizme (komşu widget'lar her değiştiğinde gözlemci tetiklenir).
+      setFit((f) => (f.size === next.size && f.room === next.room ? f : next));
     };
     // Gözlemci ilk ölçümü de kendisi yapar; bölüm ve komşu widget'lar değişince yeniler.
     const ro = new ResizeObserver(measure);

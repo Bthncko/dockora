@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   commands,
   report,
@@ -11,7 +11,7 @@ import {
   type RepeatMode,
 } from "../../lib/ipc";
 import { pct, t, tc } from "../../lib/i18n";
-import { useAudio, useEnv, useMedia } from "./env";
+import { DormantCtx, useAudio, useEnv, useMedia } from "./env";
 import { rgbCss, type Rgb } from "../../lib/color";
 import {
   BatteryIcon,
@@ -728,6 +728,9 @@ export function MediaCard({
   // Zaman çizelgesi: kart görünürken ~500 ms'de bir.
   const [tl, setTl] = useState<MediaTimeline>(null);
   const { flag: seeking, hold: holdSeek, release: releaseSeek } = useHold(600);
+  // Hapta görünmeyen (bekleyen) kartta yoklama sürekli dönmez: yalnız bir kez okunur (çubuk
+  // yeri hazır olsun), görününce hemen yenilenip sürer.
+  const dormant = useContext(DormantCtx);
   useEffect(() => {
     if (!cfg.showSeekbar) return;
     let alive = true;
@@ -737,12 +740,12 @@ export function MediaCard({
         .then((x) => alive && !seeking.current && setTl(x))
         .catch(report("media_timeline"));
     poll();
-    const id = window.setInterval(poll, 500);
+    const id = dormant ? 0 : window.setInterval(poll, 500);
     return () => {
       alive = false;
       window.clearInterval(id);
     };
-  }, [cfg.showSeekbar, seeking]);
+  }, [cfg.showSeekbar, seeking, dormant]);
   const [dragPos, setDragPos] = useState<number | null>(null);
 
   const compact = cfg.compact;

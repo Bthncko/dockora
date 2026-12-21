@@ -34,7 +34,7 @@ static KNOWN: Mutex<Option<HashSet<isize>>> = Mutex::new(None);
 
 /// Uygulamalar servisi listeyi yeniledikçe çağırır.
 pub fn set_known(hwnds: impl IntoIterator<Item = isize>) {
-    *KNOWN.lock().unwrap() = Some(hwnds.into_iter().collect());
+    *KNOWN.lock().unwrap_or_else(|e| e.into_inner()) = Some(hwnds.into_iter().collect());
 }
 
 fn is_known(hwnd: HWND) -> bool {

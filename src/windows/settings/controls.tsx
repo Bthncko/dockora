@@ -140,3 +140,31 @@ export function Segmented<T extends string>({
     </div>
   );
 }
+
+/** Çok seçenekli açılır liste (Segmented sığmayınca): ör. dil seçici. */
+export function Select<T extends string>({
+  value,
+  options,
+  label,
+  onChange,
+}: {
+  value: T;
+  options: { value: T; label: string }[];
+  label: string;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <select
+      className={styles.select}
+      value={value}
+      aria-label={label}
+      onChange={(e) => onChange(e.currentTarget.value as T)}
+    >
+      {options.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
+      ))}
+    </select>
+  );
+}

@@ -22,14 +22,17 @@ const PAGE_EVENT: &str = "settings://page";
 static PENDING_PAGE: Mutex<Option<String>> = Mutex::new(None);
 
 pub fn take_page() -> Option<String> {
-    PENDING_PAGE.lock().unwrap().take()
+    PENDING_PAGE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .take()
 }
 
 /// `open`, belirli bir bölümle (ör. "weather"). Aynı kısıtlar geçerli.
 pub fn open_page(app: &AppHandle, page: Option<String>) -> AppResult<()> {
     let existed = app.get_webview_window(LABEL).is_some();
     if !existed {
-        *PENDING_PAGE.lock().unwrap() = page.clone();
+        *PENDING_PAGE.lock().unwrap_or_else(|e| e.into_inner()) = page.clone();
     }
     open(app)?;
     if existed && let Some(page) = page {

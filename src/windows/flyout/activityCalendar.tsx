@@ -1,7 +1,8 @@
 import { commands, report } from "../../lib/ipc";
 import { dtf, t } from "../../lib/i18n";
 import type { CalEvent } from "../../widgets/calendar/ics";
-import { format, useNow } from "../../widgets/timer/clock";
+import { format } from "../../widgets/timer/clock";
+import { useTick } from "./env";
 import { Btn, Ring } from "./activityParts";
 import { act, COLOR } from "./activityUtil";
 import styles from "./Flyout.module.css";
@@ -17,13 +18,13 @@ const elapsed = (ev: CalEvent, now: number, leadMin: number) =>
 
 /** Kompakt sol: başlamaya doğru dolan halka. */
 export function CalendarLeft({ ev, leadMin }: { ev: CalEvent; leadMin: number }) {
-  const now = useNow(true);
+  const now = useTick(true, 500);
   return <Ring progress={elapsed(ev, now, leadMin)} size={22} />;
 }
 
 /** Kompakt sağ: kalan süre, başlayınca "Şimdi". */
 export function CalendarRight({ ev }: { ev: CalEvent }) {
-  const now = useNow(true);
+  const now = useTick(true, 500);
   const started = ev.start.getTime() <= now;
   return (
     <span className={styles.actClock} style={{ minWidth: 38 }}>
@@ -34,7 +35,7 @@ export function CalendarRight({ ev }: { ev: CalEvent }) {
 
 /** Geniş görünümde: toplantı adı, saati, kalan süre ve (varsa) "Katıl". */
 export function CalendarSection({ ev, leadMin }: { ev: CalEvent; leadMin: number }) {
-  const now = useNow(true);
+  const now = useTick(true, 500);
   const started = ev.start.getTime() <= now;
   const fmt = timeFmt();
   const place = ev.location && ev.location !== ev.link && !/^https?:\/\//i.test(ev.location);

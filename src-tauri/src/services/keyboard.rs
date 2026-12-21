@@ -32,8 +32,15 @@ pub fn spawn(app: &tauri::AppHandle) {
     runner::spawn(app, "keyboard", KEYBOARD_CHANGED, POLL, None, |_| {
         // Bazı pencereler (konsol) düzen döndürmez: son bilinen kalır.
         let mut last: Option<KeyboardState> = None;
+        // Dil adı çözümlemesi (iki yerel ayar çağrısı) yalnızca dil değişince yapılır.
+        let mut cached_lang = 0u32;
         move |_: Option<()>| {
-            if let Some(now) = read() {
+            let lang = current_lang();
+            if lang != 0
+                && lang != cached_lang
+                && let Some(now) = describe(lang)
+            {
+                cached_lang = lang;
                 last = Some(now);
             }
             last.clone()
@@ -41,16 +48,19 @@ pub fn spawn(app: &tauri::AppHandle) {
     });
 }
 
-fn read() -> Option<KeyboardState> {
+/// Ön plandaki pencerenin giriş dili (LANGID); okunamazsa 0.
+fn current_lang() -> u32 {
     unsafe {
         let fg = GetForegroundWindow();
         let thread = GetWindowThreadProcessId(fg, None);
         let layout = GetKeyboardLayout(thread);
         // Alt 16 bit: giriş dili (LANGID); LCID olarak kullanılabilir.
-        let lang = (layout.0 as usize & 0xFFFF) as u32;
-        if lang == 0 {
-            return None;
-        }
+        (layout.0 as usize & 0xFFFF) as u32
+    }
+}
+
+fn describe(lang: u32) -> Option<KeyboardState> {
+    unsafe {
         let mut buf = [0u16; 85];
         let n = LCIDToLocaleName(lang, Some(&mut buf), 0);
         if n <= 1 {
@@ -79,7 +89,7 @@ mod tests {
     #[test]
     #[ignore]
     fn reads_layout() {
-        let state = super::read();
+        let state = super::describe(super::current_lang());
         println!("{state:?}");
         assert!(state.is_some_and(|s| s.short.len() == 2));
     }

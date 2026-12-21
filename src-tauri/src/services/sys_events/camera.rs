@@ -10,12 +10,14 @@ use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use tauri::AppHandle;
-use windows::Win32::Foundation::{CloseHandle, HANDLE, WAIT_OBJECT_0};
+use windows::Win32::Foundation::{CloseHandle, HANDLE, WAIT_OBJECT_0, WAIT_TIMEOUT};
 use windows::Win32::System::Registry::{
     HKEY, HKEY_CURRENT_USER, KEY_NOTIFY, REG_NOTIFY_CHANGE_LAST_SET, RegCloseKey,
     RegNotifyChangeKeyValue, RegOpenKeyExW,
 };
-use windows::Win32::System::Threading::{CreateEventW, INFINITE, SetEvent, WaitForMultipleObjects};
+use windows::Win32::System::Threading::{
+    CreateEventW, INFINITE, SetEvent, WaitForMultipleObjects, WaitForSingleObject,
+};
 use windows::core::PCWSTR;
 use windows_registry::CURRENT_USER;
 
@@ -84,20 +86,29 @@ pub(crate) struct Use {
     pub start: u64,
 }
 
+/// Anahtar yokken (kamera izni henüz hiç kullanılmamış) yeniden deneme aralığı.
+const REOPEN_MS: u32 = 30_000;
+
 fn watch(app: &AppHandle, stop: &Event) {
     let path = crate::win::wide(&root_of(STORE));
     let mut key = HKEY::default();
-    let opened = unsafe {
-        RegOpenKeyExW(
-            HKEY_CURRENT_USER,
-            PCWSTR(path.as_ptr()),
-            None,
-            KEY_NOTIFY,
-            &mut key,
-        )
-    };
-    if opened.is_err() {
-        return;
+    // Anahtar henüz yoksa (hiçbir uygulama kamerayı kullanmadı) durdurulana dek seyrek dene.
+    loop {
+        let opened = unsafe {
+            RegOpenKeyExW(
+                HKEY_CURRENT_USER,
+                PCWSTR(path.as_ptr()),
+                None,
+                KEY_NOTIFY,
+                &mut key,
+            )
+        };
+        if opened.is_ok() {
+            break;
+        }
+        if unsafe { WaitForSingleObject(stop.0, REOPEN_MS) } != WAIT_TIMEOUT {
+            return;
+        }
     }
     let Ok(changed) = (unsafe { CreateEventW(None, false, false, None) }) else {
         unsafe {

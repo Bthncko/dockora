@@ -14,7 +14,8 @@ import {
 import { useConfig } from "../../lib/store";
 import { useService } from "../../lib/useService";
 import { eventsBetween, useIcsSources, type CalEvent } from "../../widgets/calendar/ics";
-import { idle, useNow } from "../../widgets/timer/clock";
+import { idle } from "../../widgets/timer/clock";
+import { useTick } from "./env";
 import { CalendarLeft, CalendarRight, CalendarSection } from "./activityCalendar";
 import {
   DoneLeft,
@@ -505,7 +506,8 @@ export function useActivities({ isl, media, musicSection, shelf, clipboard }: In
     const to = new Date(calTick + (leadMin + 2) * 60_000);
     return eventsBetween(icsSources, from, to).filter((e) => !e.allDay);
   }, [icsSources, calTick, leadMin, calUrls.length]);
-  const calNow = useNow(calCandidates.length > 0);
+  // Saniyede bir yeterli: eşikler dakika düzeyinde (hapın tamamını dörtte bir çizdirmez).
+  const calNow = useTick(calCandidates.length > 0, 1000);
   const calEvent = pickCountdown(calCandidates, Math.max(calNow, calTick), leadMin);
   const calPrio = calendarPriority((calEvent?.start.getTime() ?? 0) - Math.max(calNow, calTick));
 

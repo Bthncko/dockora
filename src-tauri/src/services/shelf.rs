@@ -213,50 +213,75 @@ fn emit(app: &AppHandle, snap: &ShelfState) {
     let _ = app.emit(SHELF_CHANGED, snap);
 }
 
-/// Değişikliği kaydet ve arayüze bildir.
-fn commit(app: &AppHandle, st: &State) -> ShelfState {
-    persist(st);
-    let snap = snapshot(&st.paths);
+/// Değişikliği kaydet ve arayüze bildir. Kilit, dosya sistemine bakan `snapshot`tan önce
+/// bırakılır (erişilemeyen bir ağ yolu diğer raf çağrılarını durdurmasın).
+fn commit(app: &AppHandle, st: MutexGuard<'static, State>) -> ShelfState {
+    persist(&st);
+    let paths = st.paths.clone();
+    drop(st);
+    let snap = snapshot(&paths);
     emit(app, &snap);
     snap
+}
+
+/// Kilit dışında: `paths` içinden artık var olmayanlar.
+fn missing(paths: &[String]) -> Vec<String> {
+    paths.iter().filter(|p| !exists(p)).cloned().collect()
+}
+
+/// Kilit altında: `gone` listesindekileri raftan atar (kilit dışında bulunmuş olanlar).
+fn drop_gone(items: &mut Vec<String>, gone: &[String]) -> bool {
+    prune(items, |p| !gone.iter().any(|g| same(g, p)))
+}
+
+/// Raftaki yolların kopyası (kilit kısa tutulur; dosya sistemi kilit dışında yoklanır).
+fn paths_now() -> Vec<String> {
+    state().paths.clone()
 }
 
 /// Rafın şu anki hali (kaybolan dosyalar atılır).
 #[tauri::command]
 pub fn shelf_get() -> ShelfState {
-    let mut st = state();
-    prune(&mut st.paths, exists);
-    snapshot(&st.paths)
+    let gone = missing(&paths_now());
+    let paths = {
+        let mut st = state();
+        drop_gone(&mut st.paths, &gone);
+        st.paths.clone()
+    };
+    snapshot(&paths)
 }
 
 /// Adaya bırakılan dosyaları rafa ekler.
 #[tauri::command]
 pub fn shelf_add(app: AppHandle, paths: Vec<String>) -> ShelfState {
+    let gone = missing(&paths_now());
+    // Yeni yolların varlığı da kilit dışında denetlenir; kilit altında yalnızca birleştirilir.
+    let fresh: Vec<String> = paths.into_iter().filter(|p| exists(p.trim())).collect();
     let mut st = state();
-    prune(&mut st.paths, exists);
-    add_paths(&mut st.paths, &paths, exists);
-    commit(&app, &st)
+    drop_gone(&mut st.paths, &gone);
+    add_paths(&mut st.paths, &fresh, |_| true);
+    commit(&app, st)
 }
 
 #[tauri::command]
 pub fn shelf_remove(app: AppHandle, path: String) {
     let mut st = state();
     st.paths.retain(|p| !same(p, &path));
-    commit(&app, &st);
+    commit(&app, st);
 }
 
 #[tauri::command]
 pub fn shelf_clear(app: AppHandle) {
     let mut st = state();
     st.paths.clear();
-    commit(&app, &st);
+    commit(&app, st);
 }
 
 /// Dosyayı Gezgin'de seçili gösterir (yalnızca raftaki yollar).
 #[tauri::command]
 pub fn shelf_reveal(path: String) -> Result<(), String> {
-    let p = owned(&state().paths, &[path])
-        .pop()
+    let owned_path = owned(&paths_now(), &[path]).pop();
+    let p = owned_path
         .filter(|p| exists(p))
         .ok_or_else(|| "dosya rafta değil".to_string())?;
     launcher::shell_open("explorer.exe", &format!("/select,\"{p}\""), "").map_err(Into::into)
@@ -265,9 +290,8 @@ pub fn shelf_reveal(path: String) -> Result<(), String> {
 /// Küçük resim (varsa kabuk küçük resmi, yoksa dosya simgesi) → PNG data URL.
 #[tauri::command(async)]
 pub fn shelf_thumb(path: String) -> Option<String> {
-    owned(&state().paths, &[path])
-        .pop()
-        .and_then(|p| icons::file_thumb(&p, THUMB_PX))
+    let p = owned(&paths_now(), &[path]).pop()?;
+    icons::file_thumb(&p, THUMB_PX)
 }
 
 /// Rafın dosyalarını (verilmezse hepsini) panoya CF_HDROP olarak koyar.
@@ -347,7 +371,7 @@ impl IDropSource_Impl for DragSource_Impl {
 /// çalışır (senkron komut): modal döngü ileti pompalar, pencereler donmaz.
 #[tauri::command]
 pub fn shelf_drag(paths: Vec<String>) -> Result<String, String> {
-    let list: Vec<String> = owned(&state().paths, &paths)
+    let list: Vec<String> = owned(&paths_now(), &paths)
         .into_iter()
         .filter(|p| exists(p))
         .collect();
@@ -459,6 +483,14 @@ mod tests {
         assert!(prune(&mut v, |p| p.ends_with('a')));
         assert_eq!(v, vec![r"C:\a"]);
         assert!(!prune(&mut v, all));
+    }
+
+    #[test]
+    fn drop_gone_removes_only_listed_paths_ignoring_case() {
+        let mut items = vec![r"C:\a.txt".to_string(), r"C:\b.txt".to_string()];
+        assert!(drop_gone(&mut items, &[r"c:\A.TXT".to_string()]));
+        assert_eq!(items, vec![r"C:\b.txt".to_string()]);
+        assert!(!drop_gone(&mut items, &[]));
     }
 
     #[test]

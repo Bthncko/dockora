@@ -18,6 +18,7 @@
 //! yerleşiminin (AppBar şeridi, ölçek) okuduğu birleşmiş ayardır. Sayfalar aynı bindirmeyi
 //! `flyout://profile` olayındaki `dock` alanından kendileri yapar (`src/lib/store.ts`).
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
@@ -256,6 +257,13 @@ pub fn any(base: &FlyoutsConfig, pred: impl Fn(&FlyoutsConfig) -> bool) -> bool 
 
 static POKE: OnceLock<Sender<()>> = OnceLock::new();
 static LAST: Mutex<Option<State>> = Mutex::new(None);
+/// `LAST` dolu (ilk değerlendirme yapıldı).
+static LAST_SET: AtomicBool = AtomicBool::new(false);
+
+fn any_profile_enabled(app: &AppHandle) -> bool {
+    app.try_state::<ConfigStore>()
+        .is_some_and(|c| c.with(|c| c.flyouts.profiles.iter().any(|p| p.enabled)))
+}
 
 /// Hemen yeniden değerlendir (ön plan / ayar değişti). Hızlı; iş ayrı iş parçacığında.
 pub fn poke() {
@@ -274,12 +282,19 @@ pub fn spawn(app: &AppHandle) {
         .name("flyout-profiles".into())
         .spawn(move || {
             // Zaman aşımı da tık sayılır; kanal kapanırsa (uygulama bitiyor) çık.
-            while !matches!(
-                rx.recv_timeout(TICK),
-                Err(mpsc::RecvTimeoutError::Disconnected)
-            ) {
+            loop {
+                let ticked = match rx.recv_timeout(TICK) {
+                    Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                    Err(mpsc::RecvTimeoutError::Timeout) => true,
+                    Ok(()) => false,
+                };
                 // Art arda dürtmeleri tek değerlendirmede birleştir.
                 while rx.try_recv().is_ok() {}
+                // Etkin profil yokken saat / ön plan kuralı yok: yalnızca tık için tüm ayarı
+                // kopyalayıp karşılaştırmaya gerek yok (ayar değişince `poke` gelir).
+                if ticked && !any_profile_enabled(&app) && LAST_SET.load(Ordering::Relaxed) {
+                    continue;
+                }
                 refresh(&app);
             }
         });
@@ -298,6 +313,7 @@ fn refresh(app: &AppHandle) {
         let active = last.as_ref().map(|s| &s.active) != Some(&state.active);
         let dock = last.as_ref().map_or(&Value::Null, |s| &s.dock) != &state.dock;
         *last = Some(state.clone());
+        LAST_SET.store(true, Ordering::Relaxed);
         (active, dock)
     };
     if active_changed {

@@ -139,7 +139,11 @@ pub fn spawn(app: &AppHandle) {
 pub fn set_enabled(on: bool) {
     ENABLED.store(on, Ordering::SeqCst);
     if !on {
-        let mut ids = TRACKED.lock().unwrap().take().unwrap_or_default();
+        let mut ids = TRACKED
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take()
+            .unwrap_or_default();
         // Zorla kapatılan önceki bir çalışmanın kapattıkları da (takip listesinde
         // yok) geri açılsın: dock'taki tüm açık pencereler.
         if let Some(app) = APP.get()
@@ -167,7 +171,7 @@ pub fn track(alive: &[isize]) {
     if !ENABLED.load(Ordering::SeqCst) {
         return;
     }
-    let mut guard = TRACKED.lock().unwrap();
+    let mut guard = TRACKED.lock().unwrap_or_else(|e| e.into_inner());
     let tracked = guard.get_or_insert_with(HashSet::new);
     let alive_set: HashSet<isize> = alive.iter().copied().collect();
     tracked.retain(|id| alive_set.contains(id));
@@ -179,7 +183,8 @@ pub fn track(alive: &[isize]) {
 }
 
 pub fn set_icon_rects(rects: Vec<IconRect>) {
-    *ICONS.lock().unwrap() = Some(rects.into_iter().map(|r| (r.id.clone(), r)).collect());
+    *ICONS.lock().unwrap_or_else(|e| e.into_inner()) =
+        Some(rects.into_iter().map(|r| (r.id.clone(), r)).collect());
 }
 
 /// Dock'tan geri yükleme: animasyonu katman iş parçacığı oynatır, sonra pencereyi
@@ -454,7 +459,12 @@ fn icon_rect_for(hwnd: HWND) -> Option<RECT> {
         .into_iter()
         .find(|item| item.windows.iter().any(|w| w.hwnd == id))?
         .id;
-    let rect = ICONS.lock().unwrap().as_ref()?.get(&app_id)?.clone();
+    let rect = ICONS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()?
+        .get(&app_id)?
+        .clone();
 
     let dock = app.get_webview_window("dock")?.hwnd().ok()?;
     let mut origin = RECT::default();

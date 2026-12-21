@@ -38,6 +38,9 @@ pub struct Config {
     pub flyouts: FlyoutsConfig,
     /// Arayüz dili: "auto" (Windows'un dili) | "tr" | "en" (i18n.rs).
     pub language: String,
+    /// İlk açılış rehberi gösterildi/atlandı. Yeni kurulumda false; config dosyası
+    /// zaten olan kullanıcılarda (alan yoksa) true sayılır (`migrate`).
+    pub onboarded: bool,
     /// Otomatik gizlenme (8.10): "never" | "always" | "smart" (win/autohide.rs).
     pub auto_hide: String,
     pub theme: Theme,
@@ -62,11 +65,26 @@ impl Config {
 
     /// Dosyadan okurken: yalnızca eski alan varsa dock'a taşınır, ikisi de varsa dock kazanır.
     fn migrate(&mut self, raw: &serde_json::Value) {
+        // Rehberden önce yazılmış config: kullanıcı zaten kullanıyor, rehber çıkmasın.
+        if raw.get("onboarded").is_none() {
+            self.onboarded = true;
+        }
         if raw.pointer("/theme/dock/magnify").is_some() {
             self.widgets.apps.magnify = self.theme.dock.magnify;
         } else {
             self.theme.dock.magnify = self.widgets.apps.magnify;
         }
+    }
+}
+
+impl Config {
+    /// Dosya metninden okur ve eski biçimleri taşır (`migrate`).
+    fn parse(text: &str) -> Result<Config, serde_json::Error> {
+        let mut config = serde_json::from_str::<Config>(text)?;
+        if let Ok(raw) = serde_json::from_str::<serde_json::Value>(text) {
+            config.migrate(&raw);
+        }
+        Ok(config)
     }
 }
 
@@ -82,6 +100,7 @@ impl Default for Config {
             notify_position: NotifyPosition::default(),
             flyouts: FlyoutsConfig::default(),
             language: "auto".into(),
+            onboarded: false,
             auto_hide: "never".into(),
             theme: Theme::default(),
             layout: Layout::default(),
@@ -1108,18 +1127,16 @@ impl ConfigStore {
         let path = dir.join("config.json");
         let first_run = !path.exists();
         let config = match fs::read_to_string(&path) {
-            Ok(text) => match serde_json::from_str::<Config>(&text) {
-                Ok(mut config) => {
-                    if let Ok(raw) = serde_json::from_str::<serde_json::Value>(&text) {
-                        config.migrate(&raw);
-                    }
-                    config
-                }
+            Ok(text) => match Config::parse(&text) {
+                Ok(config) => config,
                 Err(e) => {
                     // Bozuk dosya: eskisini .bak olarak sakla, varsayılana dön.
                     eprintln!("config.json okunamadı ({e}); varsayılan kullanılıyor");
                     let _ = fs::copy(&path, path.with_extension("json.bak"));
-                    Config::default()
+                    Config {
+                        onboarded: true,
+                        ..Config::default()
+                    }
                 }
             },
             Err(_) => Config::default(),
@@ -1141,14 +1158,23 @@ impl ConfigStore {
         self.first_run
     }
 
+    /// Ayarı kopyalamadan okur (sık çağrılan yerler için); `read` içinde başka ayar
+    /// çağrısı yapma (kilit tutulur).
+    pub fn with<R>(&self, read: impl FnOnce(&Config) -> R) -> R {
+        read(&self.current.lock().unwrap_or_else(|e| e.into_inner()))
+    }
+
     pub fn get(&self) -> Config {
-        self.current.lock().unwrap().clone()
+        self.current
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     /// Değiştir, diske atomik yaz (geçici dosya + yeniden adlandırma) ve yayınla.
     pub fn update(&self, change: impl FnOnce(&mut Config)) -> AppResult<()> {
         let next = {
-            let mut config = self.current.lock().unwrap();
+            let mut config = self.current.lock().unwrap_or_else(|e| e.into_inner());
             let mut next = config.clone();
             change(&mut next);
             if next == *config {
@@ -1260,6 +1286,16 @@ mod tests {
             v["flyouts"]["island"]["gameNotifyApps"],
             serde_json::json!([])
         );
+    }
+
+    #[test]
+    fn onboarded_default_and_old_config() {
+        // Yeni kurulum: rehber çıkar.
+        assert!(!Config::default().onboarded);
+        // Alanı olmayan eski dosya: rehber çıkmaz; açıkça false yazılmışsa çıkar.
+        assert!(Config::parse(r#"{"language":"en"}"#).unwrap().onboarded);
+        assert!(!Config::parse(r#"{"onboarded":false}"#).unwrap().onboarded);
+        assert!(Config::parse(r#"{"onboarded":true}"#).unwrap().onboarded);
     }
 
     #[test]

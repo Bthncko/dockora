@@ -272,11 +272,7 @@ fn schedule(end: u64) {
                 (
                     crate::i18n::t("Zamanlayıcı").to_string(),
                     crate::i18n::t("Süre doldu").to_string(),
-                    if crate::i18n::english() {
-                        format!("{} finished.", minutes(state.total))
-                    } else {
-                        format!("{} tamamlandı.", minutes(state.total))
-                    },
+                    crate::i18n::t("{len} tamamlandı.").replace("{len}", &minutes(state.total)),
                 )
             };
             super::notifications::show_local(app, &app_name, &title, &body);
@@ -290,35 +286,29 @@ fn schedule(end: u64) {
 
 /// Pomodoro evre geçişinin bildirim metni: (başlık, gövde).
 fn pomodoro_message(ended: Phase, next: &TimerState) -> (String, String) {
-    let en = crate::i18n::english();
     let len = minutes(next.total);
-    let body = match (ended, en) {
-        (Phase::Focus, false) => format!("Odak bitti. {len} mola başladı."),
-        (Phase::Focus, true) => format!("Focus is over. {len} break started."),
-        (Phase::Break, false) => format!("Mola bitti. {}. tur, {len} odak başladı.", next.round),
-        (Phase::Break, true) => {
-            format!("Break is over. Round {}, {len} focus started.", next.round)
-        }
+    let body = match ended {
+        Phase::Focus => crate::i18n::t("Odak bitti. {len} mola başladı.").replace("{len}", &len),
+        Phase::Break => crate::i18n::t("Mola bitti. {round}. tur, {len} odak başladı.")
+            .replace("{round}", &next.round.to_string())
+            .replace("{len}", &len),
     };
-    let title = match (ended, en) {
-        (Phase::Focus, false) => "Mola zamanı",
-        (Phase::Focus, true) => "Break time",
-        (Phase::Break, false) => "Odak zamanı",
-        (Phase::Break, true) => "Focus time",
+    let title = match ended {
+        Phase::Focus => crate::i18n::t("Mola zamanı"),
+        Phase::Break => crate::i18n::t("Odak zamanı"),
     };
     (title.to_string(), body)
 }
 
 fn minutes(seconds: u32) -> String {
-    let en = crate::i18n::english();
-    match (seconds / 60, seconds % 60) {
-        (0, s) if en => format!("{s} sec"),
-        (m, 0) if en => format!("{m} min"),
-        (m, s) if en => format!("{m} min {s} sec"),
-        (0, s) => format!("{s} sn"),
-        (m, 0) => format!("{m} dakika"),
-        (m, s) => format!("{m} dk {s} sn"),
+    let (m, s) = (seconds / 60, seconds % 60);
+    match (m, s) {
+        (0, _) => crate::i18n::t("{s} sn"),
+        (_, 0) => crate::i18n::t("{m} dakika"),
+        _ => crate::i18n::t("{m} dk {s} sn"),
     }
+    .replace("{m}", &m.to_string())
+    .replace("{s}", &s.to_string())
 }
 
 #[cfg(test)]
@@ -361,6 +351,7 @@ mod tests {
 
     #[test]
     fn minute_labels() {
+        crate::i18n::set("tr");
         assert_eq!(minutes(25 * 60), "25 dakika");
         assert_eq!(minutes(45), "45 sn");
         assert_eq!(minutes(90), "1 dk 30 sn");

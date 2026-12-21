@@ -313,6 +313,23 @@
   opacity: 0.45;
 }
 
+/* Açılır liste (dil seçici) */
+.select {
+  height: 32px;
+  min-width: 140px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--text);
+  font-size: 13px;
+  border: 1px solid var(--hairline);
+}
+
+.select option {
+  background: var(--window);
+  color: var(--text);
+}
+
 /* Uygulama satırı (simge + ad): oyun modu izin listesi */
 .appLabel {
   display: inline-flex;

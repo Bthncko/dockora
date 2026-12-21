@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { t } from "../../lib/i18n";
 import type { IslandLive, LiveSource } from "../../lib/ipc";
-import { useNow } from "../../widgets/timer/clock";
+import { useTick } from "./env";
 import { COLOR, act, formatElapsed } from "./activityUtil";
 import styles from "./Flyout.module.css";
 
@@ -59,7 +59,7 @@ export function PrivacySection({ live }: { live: IslandLive }) {
 
 /** Geniş görünümde: ekran yakalayan uygulama ve ne zamandır. */
 export function CaptureSection({ source }: { source: LiveSource }) {
-  const now = useNow(true);
+  const now = useTick(true, 1000);
   return (
     <div className={styles.liveBlock}>
       <Row

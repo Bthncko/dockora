@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { commands, report } from "../../lib/ipc";
+import { useDockVisible } from "../../lib/dockVisible";
 import { usePreview } from "../../lib/preview";
 
 /**
@@ -8,10 +9,12 @@ import { usePreview } from "../../lib/preview";
  */
 export function useBrightness(pollMs: number) {
   const preview = usePreview();
+  // Dock görünmezken (tam ekran oyun, otomatik gizlenme) WMI yoklaması durur.
+  const visible = useDockVisible();
   const [value, setValue] = useState<number | null | undefined>(preview ? 62 : undefined);
   useEffect(() => {
     // Önizleme gerçek parlaklığı okumaz / değiştirmez.
-    if (preview) return;
+    if (preview || !visible) return;
     let alive = true;
     const load = () =>
       commands
@@ -24,7 +27,7 @@ export function useBrightness(pollMs: number) {
       alive = false;
       window.clearInterval(id);
     };
-  }, [pollMs, preview]);
+  }, [pollMs, preview, visible]);
   return [value, setValue] as const;
 }
 

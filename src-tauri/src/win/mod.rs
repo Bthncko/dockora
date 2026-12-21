@@ -11,6 +11,8 @@ pub mod placement;
 pub mod popup;
 pub mod preview;
 pub mod settings;
+#[cfg(feature = "store")]
+pub mod startup_task;
 pub mod window_fx;
 pub mod taskbar;
 pub mod tray;

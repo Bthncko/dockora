@@ -14,6 +14,15 @@ edition = "2024"
 name = "akilli_dock_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[features]
+# Microsoft Store (MSIX) sürümü: otomatik güncelleme ve Run anahtarı yok,
+# açılışta başlatma `StartupTask` ile. `scripts/msix.mjs` bunu açar.
+store = []
+# Normal (NSIS/GitHub) sürüm: otomatik güncelleme + Run anahtarıyla açılışta başlatma.
+# Store derlemesi bunları hiç derlemez: `--no-default-features --features store`.
+default = ["direct"]
+direct = ["dep:tauri-plugin-autostart", "dep:tauri-plugin-updater"]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
@@ -26,7 +35,7 @@ thiserror = "2"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "webp"] }
 base64 = "0.22"
 tauri-plugin-single-instance = "2"
-tauri-plugin-autostart = "2"
+tauri-plugin-autostart = { version = "2", optional = true }
 # WinRT async işlemlerini beklemek (`.join()`) ve tip dönüşümü için; windows 0.62 ile aynı.
 windows-future = "0.3"
 # COM geri çağrıları (`#[implement]`) bu adla doğrudan bağımlılık ister.
@@ -65,6 +74,7 @@ windows = { version = "0.62", features = [
   "Win32_Graphics_Gdi",
   "Win32_Media_Audio",
   "Win32_Media_Audio_Endpoints",
+  "Win32_Media_MediaFoundation",
   "Win32_NetworkManagement_IpHelper",
   "Win32_NetworkManagement_Ndis",
   "Win32_NetworkManagement_WiFi",
@@ -97,7 +107,7 @@ windows = { version = "0.62", features = [
   "Win32_UI_Shell_PropertiesSystem",
   "Win32_UI_WindowsAndMessaging",
 ] }
-tauri-plugin-updater = "2"
+tauri-plugin-updater = { version = "2", optional = true }
 
 
 # Geliştirmede resim çözme/bulanıklaştırma optimizasyonsuz çok yavaş (4K JPEG saniyeler);

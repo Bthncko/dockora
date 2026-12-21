@@ -99,7 +99,7 @@ pub fn arm(kind: Kind) {
     if matches!(kind, Kind::Brightness | Kind::Volume) {
         // Gösterge bildirimden önce çıkmış olabilir.
         let recent: Vec<isize> = {
-            let mut list = RECENT.lock().unwrap();
+            let mut list = RECENT.lock().unwrap_or_else(|e| e.into_inner());
             list.retain(|(_, t)| t.elapsed() < LOOKBACK);
             list.drain(..).map(|(h, _)| h).collect()
         };
@@ -202,7 +202,7 @@ unsafe extern "system" fn on_show(
     if armed {
         hide(hwnd);
     } else {
-        let mut list = RECENT.lock().unwrap();
+        let mut list = RECENT.lock().unwrap_or_else(|e| e.into_inner());
         list.retain(|(_, t)| t.elapsed() < LOOKBACK);
         list.push((hwnd.0 as isize, Instant::now()));
     }
@@ -241,7 +241,7 @@ impl Guard {
                     let _ = UnhookWinEvent(hook);
                 }
                 self.hook = None;
-                RECENT.lock().unwrap().clear();
+                RECENT.lock().unwrap_or_else(|e| e.into_inner()).clear();
             }
             _ => {}
         }

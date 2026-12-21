@@ -9,7 +9,8 @@ import {
 } from "../../lib/ipc";
 import { t } from "../../lib/i18n";
 import { Crab } from "../../widgets/aiUsage/Crab";
-import { format, remainingMs, useNow } from "../../widgets/timer/clock";
+import { format, remainingMs } from "../../widgets/timer/clock";
+import { useTick } from "./env";
 import { EdgeDots, type Dot } from "./activityLive";
 import { COLOR, act, elapsedOf, formatElapsed, timerColor, type Compact } from "./activityUtil";
 import styles from "./Flyout.module.css";
@@ -81,7 +82,7 @@ export function ClaudeSection({
 /** Sayaçta geçen oran (0–1) ve saniyede birkaç kez yenilenen kalan süre. */
 function useTimerView(timer: TimerState) {
   const running = timer.endsAt != null;
-  const now = useNow(running);
+  const now = useTick(running);
   const left = remainingMs(timer, now);
   const done = timer.total > 0 ? 1 - left / (timer.total * 1000) : 0;
   return { left, done: Math.min(Math.max(done, 0), 1), running };
@@ -224,7 +225,7 @@ export function TimerSection({ timer }: { timer: TimerState }) {
 
 function useElapsed(sw: StopwatchState) {
   const running = sw.startedAt !== null;
-  const now = useNow(running);
+  const now = useTick(running);
   return { ms: elapsedOf(sw, now), running };
 }
 

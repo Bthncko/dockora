@@ -1,4 +1,4 @@
-import { createContext, useContext } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { commands, events, type AudioState, type MediaState } from "../../lib/ipc";
 import { useService } from "../../lib/useService";
 
@@ -37,4 +37,32 @@ export function useAudio() {
     env.preview ? "preview:none" : events.audio,
   );
   return env.preview ? env.audio : live;
+}
+
+/**
+ * Hapın görünmeyen içeriği (kapalı hapta bekleyen panel): `true` iken içerikteki sayaçlar ve
+ * yoklamalar durur, açılırken hemen yenilenir. Yalnız hapın iç katmanını sarar (boşta görünen
+ * kompakt içerik her zaman canlıdır); ayarlardaki önizlemede varsayılan `false`.
+ */
+export const DormantCtx = createContext(false);
+
+/**
+ * Çalışırken `ms` aralıkla yenilenen "şimdi" (ms). Görünmeyen içerikte (`DormantCtx`) durur,
+ * yeniden görününce ilk tik beklenmeden güncellenir.
+ */
+export function useTick(running: boolean, ms = 250) {
+  const dormant = useContext(DormantCtx);
+  const [now, setNow] = useState(() => Date.now());
+  const on = running && !dormant;
+  useEffect(() => {
+    if (!on) return;
+    const tick = () => setNow(Date.now());
+    const first = window.setTimeout(tick, 0);
+    const id = window.setInterval(tick, ms);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(id);
+    };
+  }, [on, ms]);
+  return now;
 }

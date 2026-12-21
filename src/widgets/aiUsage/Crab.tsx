@@ -1,12 +1,56 @@
+import { useEffect, useRef } from "react";
+import { useDockVisible } from "../../lib/dockVisible";
 import styles from "./Crab.module.css";
+
+/** Boştaki hareketler: [öznitelik, ilk gecikme ms, aralık ms, süre ms] (eski döngü evreleri). */
+const BURSTS: [string, number, number, number][] = [
+  ["data-shuffle", 6820, 11_000, 3300],
+  ["data-blink", 4600, 5000, 400],
+  ["data-snap", 1400, 7000, 560],
+];
+
+/**
+ * Boşta kısa, tek seferlik hareketleri zamanlar; arada çalışan animasyon yoktur (boşta CPU).
+ * Dock görünmezken ya da `working` iken (kendi sürekli animasyonu var) durur.
+ */
+function useIdleBursts(ref: React.RefObject<SVGSVGElement | null>, active: boolean) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !active) return;
+    const timers = new Set<number>();
+    const later = (fn: () => void, ms: number) => {
+      const id = window.setTimeout(() => {
+        timers.delete(id);
+        fn();
+      }, ms);
+      timers.add(id);
+    };
+    for (const [attr, first, every, dur] of BURSTS) {
+      const run = () => {
+        el.setAttribute(attr, "");
+        later(() => el.removeAttribute(attr), dur + 50);
+        later(run, every);
+      };
+      later(run, first);
+    }
+    return () => {
+      timers.forEach((t) => window.clearTimeout(t));
+      for (const [attr] of BURSTS) el.removeAttribute(attr);
+    };
+  }, [ref, active]);
+}
 
 /**
  * Claude Code maskotu (piksel yengeç). 15x10'luk ızgara, <rect>'lerle; sakin
  * boşta animasyonları Crab.module.css'te; `working`: çalışırken tıkır tıkır (ada) (hareket azaltma global.css'ten gelir).
  */
 export function Crab({ className, working }: { className?: string; working?: boolean }) {
+  const ref = useRef<SVGSVGElement>(null);
+  const visible = useDockVisible();
+  useIdleBursts(ref, visible && !working);
   return (
     <svg
+      ref={ref}
       className={`${styles.crab} ${className ?? ""}`}
       data-working={working || undefined}
       width={20}

@@ -313,7 +313,9 @@ export type Config = {
   /** Ekran üstü kartlar: medya, sıradaki şarkı, kilit tuşları, ses, parlaklık. */
   flyouts: FlyoutsConfig;
   /** Arayüz dili: "auto" Windows'un diline uyar. */
-  language: "auto" | "tr" | "en";
+  language: "auto" | "tr" | "en" | "zh" | "ja" | "ru" | "ko" | "es" | "de";
+  /** İlk açılış rehberi gösterildi ya da atlandı (false: rehber açılır). */
+  onboarded: boolean;
   /** Otomatik gizlenme (8.10). */
   autoHide: AutoHide;
   theme: {
@@ -550,7 +552,7 @@ export type UpdateStatus =
   | { state: "installing"; version: string }
   | { state: "error"; message: string };
 
-export type UpdateInfo = { current: string; status: UpdateStatus };
+export type UpdateInfo = { current: string; status: UpdateStatus; store: boolean };
 
 // --- olaylar ------------------------------------------------------------------
 

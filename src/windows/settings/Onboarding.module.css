@@ -1,0 +1,265 @@
+/* İlk açılış rehberi: ayarlar penceresinin üstünde, tam alan. */
+
+.root {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: var(--window);
+  color: var(--text);
+  overflow-y: auto;
+}
+
+.body {
+  flex: 1;
+  width: 100%;
+  max-width: 620px;
+  box-sizing: border-box;
+  padding: 36px 28px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.kicker {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.lead {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+/* Seçim kartları (dil, tema, dock stili). */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.choice {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  text-align: left;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: var(--field);
+  font-size: 13px;
+  font-weight: 600;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease;
+}
+
+.choice:hover {
+  background: var(--tile-hover);
+}
+
+.choice[aria-checked="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.choice span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lang {
+  padding: 12px 14px;
+}
+
+/* Küçük ekran çizimi: dock konumu ve ada. */
+.screen {
+  position: relative;
+  height: 64px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: linear-gradient(160deg, #3a5078, #1d2740);
+}
+
+.screenDock {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 6px;
+  height: 12px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.screenDock[data-style="floating"] {
+  left: 14px;
+  right: 14px;
+  bottom: 10px;
+  border-radius: 6px;
+}
+
+.screenDock[data-style="island"] {
+  left: 30%;
+  right: 30%;
+  bottom: 10px;
+  height: 14px;
+  border-radius: 7px;
+}
+
+.screenDock[data-top] {
+  top: 6px;
+  bottom: auto;
+}
+
+.screenDock[data-style="floating"][data-top] {
+  top: 10px;
+  bottom: auto;
+}
+
+.screenDock[data-style="island"][data-top] {
+  top: 10px;
+  bottom: auto;
+}
+
+/* Ada anlatımı: ekran üstünde hap; kapalıyken yok. */
+.islandDemo {
+  position: relative;
+  height: 130px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: linear-gradient(160deg, #3a5078, #1d2740);
+}
+
+.pill {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 190px;
+  height: 34px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border-radius: 17px;
+  background: #000;
+  color: #fff;
+  font-size: 12px;
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+
+.pill[data-on] {
+  opacity: 1;
+}
+
+.pillArt {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  background: linear-gradient(135deg, #ff7a59, #b24bf3);
+  flex: none;
+}
+
+.pillBars {
+  margin-left: auto;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 14px;
+}
+
+.pillBars i {
+  width: 3px;
+  border-radius: 1px;
+  background: #fff;
+}
+
+.pillBars i:nth-child(1) {
+  height: 6px;
+}
+
+.pillBars i:nth-child(2) {
+  height: 12px;
+}
+
+.pillBars i:nth-child(3) {
+  height: 8px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: var(--field);
+  font-size: 14px;
+}
+
+.rowText {
+  display: grid;
+  gap: 4px;
+}
+
+.rowHint {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-2);
+}
+
+/* Alt şerit: adım noktaları + düğmeler. */
+.footer {
+  position: sticky;
+  bottom: 0;
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 28px 18px;
+  background: var(--window);
+  border-top: 1px solid var(--hairline);
+}
+
+.dots {
+  display: flex;
+  gap: 6px;
+}
+
+.dots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--hairline);
+}
+
+.dots i[data-on] {
+  background: var(--accent);
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}

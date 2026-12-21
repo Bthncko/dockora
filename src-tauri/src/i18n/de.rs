@@ -1,0 +1,56 @@
+//! Almanca çevirileri: Türkçe kaynak metin → Almanca. Eksik metin önce İngilizceye, o da
+//! yoksa Türkçeye düşer (`../i18n.rs`).
+
+/// Türkçe kaynak metin → çeviri. Sıra önemsiz; yeni satırlar sona eklenir.
+const TABLE: &[(&str, &str)] = &[
+    ("Bildirimler böyle görünür", "So sehen Benachrichtigungen aus"),
+    ("Uygulamaların bildirimleri bu kartlarla gelir. Tıklayınca uygulama açılır.", "Benachrichtigungen von Apps erscheinen als solche Karten. Ein Klick öffnet die App."),
+    ("Ayarlar…", "Einstellungen…"),
+    ("Windows görev çubuğunu gizle", "Windows-Taskleiste ausblenden"),
+    ("Çıkış", "Beenden"),
+    ("Dock'tan kaldır", "Aus dem Dock entfernen"),
+    ("Dock'a sabitle", "An Dock anheften"),
+    ("Pencereyi kapat", "Fenster schließen"),
+    ("Tüm pencereleri kapat ({n})", "Alle Fenster schließen ({n})"),
+    ("Ses aygıtı", "Audiogerät"),
+    ("Sistem sesleri", "Systemtöne"),
+    ("Sık kullanılanlar", "Häufig"),
+    ("Son kullanılanlar", "Zuletzt verwendet"),
+    ("Görevler", "Aufgaben"),
+    ("{app} Spotify'a bağlandı. Bu sekmeyi kapatabilirsin.", "{app} ist jetzt mit Spotify verbunden. Du kannst diesen Tab schließen."),
+    ("Spotify bağlantısı tamamlanmadı. {app} ayarlarından yeniden deneyebilirsin.", "Die Spotify-Verbindung wurde nicht abgeschlossen. Du kannst es in den Einstellungen von {app} erneut versuchen."),
+    ("Zamanlayıcı", "Timer"),
+    ("Süre doldu", "Zeit abgelaufen"),
+    ("{len} tamamlandı.", "{len} abgeschlossen."),
+    ("Odak bitti. {len} mola başladı.", "Fokus beendet. {len} Pause beginnt."),
+    ("Mola bitti. {round}. tur, {len} odak başladı.", "Pause beendet. Runde {round}: {len} Fokus beginnt."),
+    ("Mola zamanı", "Pausenzeit"),
+    ("Odak zamanı", "Fokuszeit"),
+    ("{s} sn", "{s} Sek."),
+    ("{m} dakika", "{m} Minuten"),
+    ("{m} dk {s} sn", "{m} Min. {s} Sek."),
+    ("Ayarlar", "Einstellungen"),
+    ("Mikrofon açık", "Mikrofon an"),
+    ("Mikrofon kapalı", "Mikrofon stumm"),
+    ("Kamera kullanımda", "Kamera wird verwendet"),
+    ("Kamera kapandı", "Kamera aus"),
+    ("Şarj takıldı", "Ladegerät angeschlossen"),
+    ("Şarj çıkarıldı", "Ladegerät getrennt"),
+    ("Bluetooth bağlandı", "Bluetooth verbunden"),
+    ("Bluetooth ayrıldı", "Bluetooth getrennt"),
+    ("İnternet geri geldi", "Internet wieder da"),
+    ("İnternet koptu", "Internet getrennt"),
+    ("Giriş dili değişti", "Eingabesprache geändert"),
+    ("Ekran görüntüsü kaydedildi", "Screenshot gespeichert"),
+    ("Depolama aygıtı takıldı", "Speichergerät angeschlossen"),
+    ("Depolama aygıtı çıkarıldı", "Speichergerät entfernt"),
+    ("Sistem olayı", "Systemereignis"),
+    ("Pil çok az kaldı", "Akku fast leer"),
+    ("Pil azaldı", "Akku niedrig"),
+    ("Açılışta başlat", "Beim Anmelden starten"),
+    ("Açılışta başlat (yalnızca kurulu sürüm)", "Beim Anmelden starten (nur installierte Version)"),
+];
+
+pub fn lookup(tr: &str) -> Option<&'static str> {
+    TABLE.iter().find(|(key, _)| *key == tr).map(|(_, v)| *v)
+}

@@ -58,22 +58,34 @@ pub struct ServiceHandle<S, C> {
 impl<S: Clone, C> ServiceHandle<S, C> {
     /// Son bilinen durum (`get_<şey>` komutları için).
     pub fn get(&self) -> S {
-        self.state.lock().unwrap().clone()
+        self.state.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
     /// Kapalı serviste komut yok sayılır.
     pub fn send(&self, cmd: C) {
-        let _ = self.commands.lock().unwrap().send(Msg::Cmd(cmd));
+        let _ = self
+            .commands
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .send(Msg::Cmd(cmd));
     }
 
     pub fn wake(&self) {
-        let _ = self.commands.lock().unwrap().send(Msg::Wake);
+        let _ = self
+            .commands
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .send(Msg::Wake);
     }
 
     /// Servisi başlat / durdur (8.1). Aynı değer tekrar verilirse bir şey olmaz.
     pub fn set_active(&self, on: bool) {
         if self.active.swap(on, Ordering::SeqCst) != on {
-            let _ = self.commands.lock().unwrap().send(Msg::Active(on));
+            let _ = self
+                .commands
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .send(Msg::Active(on));
         }
     }
 }
@@ -111,7 +123,7 @@ pub fn spawn<S, C, M, T>(
             let publish = |next: S| {
                 let handle = app.state::<ServiceHandle<S, C>>();
                 let changed = {
-                    let mut state = handle.state.lock().unwrap();
+                    let mut state = handle.state.lock().unwrap_or_else(|e| e.into_inner());
                     if *state != next {
                         *state = next.clone();
                         true

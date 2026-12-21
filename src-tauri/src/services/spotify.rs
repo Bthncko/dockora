@@ -283,7 +283,7 @@ impl Spotify {
     }
 
     pub fn status(&self) -> SpotifyStatus {
-        let inner = self.inner.lock().unwrap();
+        let inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         let connected = inner.refresh.is_some();
         SpotifyStatus {
             client_id: inner.stored.client_id.clone(),
@@ -319,14 +319,14 @@ impl Spotify {
         let (refresh, access, expires_in, scope) = result?;
 
         {
-            let mut inner = self.inner.lock().unwrap();
+            let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
             inner.stored.client_id = client_id;
             inner.refresh = Some(refresh);
             inner.access = Some((access, expires_at(expires_in)));
             inner.stored.account = None;
             inner.stored.scope = scope;
         }
-        self.edits.lock().unwrap().clear();
+        self.edits.lock().unwrap_or_else(|e| e.into_inner()).clear();
         // Hesap adı yalnızca gösterim için; alınamazsa bağlantı yine geçerli.
         match self.call("GET", "/me", None) {
             Ok(body) => {
@@ -335,7 +335,11 @@ impl Spotify {
                     .as_str()
                     .or(me["id"].as_str())
                     .map(str::to_string);
-                self.inner.lock().unwrap().stored.account = name;
+                self.inner
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .stored
+                    .account = name;
             }
             Err(e) => log(&format!("hesap adı alınamadı: {e}")),
         }
@@ -348,7 +352,7 @@ impl Spotify {
 
     pub fn disconnect(&self, app: &AppHandle) -> AppResult<SpotifyStatus> {
         {
-            let mut inner = self.inner.lock().unwrap();
+            let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
             inner.refresh = None;
             inner.access = None;
             inner.stored.account = None;
@@ -363,7 +367,7 @@ impl Spotify {
     /// Spotify'ın sırası; panelden kaldırılanlar gizlenir.
     pub fn queue(&self, app: &AppHandle) -> AppResult<Queue> {
         let (current, raw) = self.raw_queue(app)?;
-        let mut edits = self.edits.lock().unwrap();
+        let mut edits = self.edits.lock().unwrap_or_else(|e| e.into_inner());
         edits.expire();
         let before = raw.len();
         let items: Vec<QueueItem> = raw
@@ -417,7 +421,7 @@ impl Spotify {
             for item in raw.iter().take(position as usize) {
                 *passed.entry(&item.uri).or_default() += 1;
             }
-            let mut edits = self.edits.lock().unwrap();
+            let mut edits = self.edits.lock().unwrap_or_else(|e| e.into_inner());
             for (uri, times) in passed {
                 edits.consume(uri, times);
             }
@@ -469,7 +473,7 @@ impl Spotify {
         title: &str,
     ) -> AppResult<()> {
         let (_, context, _) = self.playback_context(app)?;
-        let mut edits = self.edits.lock().unwrap();
+        let mut edits = self.edits.lock().unwrap_or_else(|e| e.into_inner());
         edits.begin(context);
         edits.add(uri, title, occurrence);
         Ok(())
@@ -536,7 +540,7 @@ impl Spotify {
             0
         });
 
-        let mut edits = self.edits.lock().unwrap();
+        let mut edits = self.edits.lock().unwrap_or_else(|e| e.into_inner());
         edits.begin(context);
         // Şimdiye kadar gizlenenler + kopyası eklenenlerin asılları.
         let mut hidden: BTreeSet<usize> = occurrences(&before)
@@ -564,7 +568,7 @@ impl Spotify {
 
     /// Panelden yapılan sıra düzenlemelerini unut (gizlenenler yeniden görünür).
     pub fn queue_reset(&self) {
-        self.edits.lock().unwrap().clear();
+        self.edits.lock().unwrap_or_else(|e| e.into_inner()).clear();
     }
 
     /// Windows "şarkı değişti" dedi (`media.rs`). Gizlenmiş bir şarkıysa geç.
@@ -572,7 +576,7 @@ impl Spotify {
     pub fn track_changed(app: &AppHandle, title: &str) {
         let spotify = app.state::<Spotify>();
         {
-            let mut edits = spotify.edits.lock().unwrap();
+            let mut edits = spotify.edits.lock().unwrap_or_else(|e| e.into_inner());
             edits.expire();
             if !edits.matches_title(title) {
                 return;
@@ -585,7 +589,7 @@ impl Spotify {
                 return;
             };
             let skip = {
-                let mut edits = spotify.edits.lock().unwrap();
+                let mut edits = spotify.edits.lock().unwrap_or_else(|e| e.into_inner());
                 if edits.context != context {
                     // Başka bir liste çalıyor: eski düzenlemeler geçersiz.
                     edits.clear();
@@ -611,7 +615,7 @@ impl Spotify {
         }
         let device = parse_device(&json["device"]);
         if let Some(v) = device.as_ref().and_then(|d| d.volume) {
-            *self.volume.lock().unwrap() = Some((v, Instant::now()));
+            *self.volume.lock().unwrap_or_else(|e| e.into_inner()) = Some((v, Instant::now()));
         }
         let item = &json["item"];
         let uri = item["uri"].as_str().map(str::to_string);
@@ -653,9 +657,9 @@ impl Spotify {
         let percent = percent.min(100);
         let path = format!("/me/player/volume?volume_percent={percent}");
         self.call_checked(app, "PUT", &path)?;
-        *self.volume.lock().unwrap() = Some((percent, Instant::now()));
+        *self.volume.lock().unwrap_or_else(|e| e.into_inner()) = Some((percent, Instant::now()));
         if percent > 0 {
-            *self.unmute_to.lock().unwrap() = None;
+            *self.unmute_to.lock().unwrap_or_else(|e| e.into_inner()) = None;
         }
         Ok(percent)
     }
@@ -687,12 +691,16 @@ impl Spotify {
 
     /// Sessize al / önceki sese dön.
     pub fn toggle_mute(&self, app: &AppHandle, current: u8) -> AppResult<u8> {
-        let restore = self.unmute_to.lock().unwrap().take();
+        let restore = self
+            .unmute_to
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take();
         if current == 0 {
             return self.set_volume(app, restore.unwrap_or(50).max(1));
         }
         let v = self.set_volume(app, 0)?;
-        *self.unmute_to.lock().unwrap() = Some(current);
+        *self.unmute_to.lock().unwrap_or_else(|e| e.into_inner()) = Some(current);
         Ok(v)
     }
 
@@ -714,7 +722,7 @@ impl Spotify {
     pub fn transfer(&self, app: &AppHandle, device_id: &str) -> AppResult<()> {
         let body = serde_json::json!({ "device_ids": [device_id] }).to_string();
         self.call_json(app, "PUT", "/me/player", Some(&body))?;
-        *self.volume.lock().unwrap() = None;
+        *self.volume.lock().unwrap_or_else(|e| e.into_inner()) = None;
         Ok(())
     }
 
@@ -775,7 +783,7 @@ impl Spotify {
     }
 
     fn has_scope(&self, scope: &str) -> bool {
-        let inner = self.inner.lock().unwrap();
+        let inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         // Bilinmiyorsa (eski kayıt) dene; izin yoksa Spotify 403 döner.
         inner
             .stored
@@ -800,7 +808,7 @@ impl Spotify {
 
     fn save(&self) -> AppResult<()> {
         let stored = {
-            let mut inner = self.inner.lock().unwrap();
+            let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
             inner.stored.refresh_token = inner.refresh.as_deref().and_then(protect);
             inner.stored.clone()
         };
@@ -827,7 +835,12 @@ impl Spotify {
     ) -> AppResult<String> {
         let result = self.call(method, path, json).inspect_err(|e| {
             if matches!(e, AppError::InvalidInput(m) if m == EXPIRED)
-                && self.inner.lock().unwrap().refresh.is_none()
+                && self
+                    .inner
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .refresh
+                    .is_none()
             {
                 let _ = self.save();
                 let _ = app.emit(SPOTIFY_CHANGED, &self.status());
@@ -857,7 +870,7 @@ impl Spotify {
     }
 
     fn access_token(&self, force: bool) -> AppResult<String> {
-        let mut inner = self.inner.lock().unwrap();
+        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         if !force
             && let Some((token, until)) = &inner.access
             && Instant::now() < *until
@@ -1226,16 +1239,14 @@ fn handle_callback(mut stream: TcpStream) -> Option<Vec<(String, String)>> {
 
 fn callback_page(ok: bool) -> String {
     let app = crate::i18n::app_name();
-    let message = match (crate::i18n::english(), ok) {
-        (false, true) => format!("{app} Spotify'a bağlandı. Bu sekmeyi kapatabilirsin."),
-        (false, false) => {
-            format!("Spotify bağlantısı tamamlanmadı. {app} ayarlarından yeniden deneyebilirsin.")
-        }
-        (true, true) => format!("{app} is now connected to Spotify. You can close this tab."),
-        (true, false) => {
-            format!("Spotify wasn't connected. You can try again from the {app} settings.")
-        }
-    };
+    let message = if ok {
+        crate::i18n::t("{app} Spotify'a bağlandı. Bu sekmeyi kapatabilirsin.")
+    } else {
+        crate::i18n::t(
+            "Spotify bağlantısı tamamlanmadı. {app} ayarlarından yeniden deneyebilirsin.",
+        )
+    }
+    .replace("{app}", app);
     format!(
         "<!doctype html><meta charset=utf-8><title>{app}</title>\
          <body style=\"margin:0;height:100vh;display:grid;place-items:center;\

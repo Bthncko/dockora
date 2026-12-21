@@ -1,28 +1,104 @@
-//! Dock'un kendi Windows arayüzü için iki dil: Türkçe (kaynak metin) ve
-//! İngilizce. Tepsi menüsü, sağ tık menüleri, bildirim kartları, pencere
-//! başlıkları gibi sayfada (React) çizilmeyenler buradan geçer; sayfa metinleri
-//! `src/lib/i18n.ts` + `src/locales/en.ts`'te.
+//! Dock'un kendi Windows arayüzü için çok dilli metinler: Türkçe (kaynak metin),
+//! İngilizce, Çince, Japonca, Rusça, Korece, İspanyolca, Almanca. Tepsi menüsü,
+//! sağ tık menüleri, bildirim kartları, pencere başlıkları gibi sayfada (React)
+//! çizilmeyenler buradan geçer; sayfa metinleri `src/lib/i18n.ts` + `src/locales/`'te.
 //!
-//! `Config.language`: "auto" (Windows'un görüntüleme dili Türkçe ise Türkçe,
-//! değilse İngilizce) | "tr" | "en". Çevirisi olmayan metin Türkçe kalır.
+//! `Config.language`: "auto" (Windows'un görüntüleme dili desteklenenlerden biriyse o,
+//! değilse İngilizce) | "tr" | "en" | "zh" | "ja" | "ru" | "ko" | "es" | "de".
+//! Çeviri tabloları dil başına ayrı dosyada (`i18n/<dil>.rs`). Düşme sırası:
+//! seçili dil → İngilizce → Türkçe (kaynak metin).
 
-use std::sync::atomic::{AtomicBool, Ordering};
+mod de;
+mod en;
+mod es;
+mod ja;
+mod ko;
+mod ru;
+mod zh;
+
+use std::sync::atomic::{AtomicU8, Ordering};
 
 use windows::Win32::Globalization::GetUserDefaultUILanguage;
 
-static ENGLISH: AtomicBool = AtomicBool::new(false);
+/// Desteklenen arayüz dilleri.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u8)]
+pub enum Lang {
+    Tr,
+    En,
+    Zh,
+    Ja,
+    Ru,
+    Ko,
+    Es,
+    De,
+}
 
-/// `LANG_TURKISH` (birincil dil kimliği, LANGID'in alt 10 biti).
-const LANG_TURKISH: u16 = 0x1F;
+impl Lang {
+    /// Ayardaki kod ("tr", "en", …); "auto" ve bilinmeyenler için `None`.
+    fn from_code(code: &str) -> Option<Lang> {
+        Some(match code {
+            "tr" => Lang::Tr,
+            "en" => Lang::En,
+            "zh" => Lang::Zh,
+            "ja" => Lang::Ja,
+            "ru" => Lang::Ru,
+            "ko" => Lang::Ko,
+            "es" => Lang::Es,
+            "de" => Lang::De,
+            _ => return None,
+        })
+    }
+
+    /// Windows'un birincil dil kimliği (LANGID'in alt 10 biti) → dil.
+    fn from_primary_id(id: u16) -> Lang {
+        match id {
+            0x1F => Lang::Tr,
+            0x04 => Lang::Zh,
+            0x11 => Lang::Ja,
+            0x19 => Lang::Ru,
+            0x12 => Lang::Ko,
+            0x0A => Lang::Es,
+            0x07 => Lang::De,
+            _ => Lang::En,
+        }
+    }
+
+    fn from_u8(n: u8) -> Lang {
+        match n {
+            0 => Lang::Tr,
+            2 => Lang::Zh,
+            3 => Lang::Ja,
+            4 => Lang::Ru,
+            5 => Lang::Ko,
+            6 => Lang::Es,
+            7 => Lang::De,
+            _ => Lang::En,
+        }
+    }
+
+    /// Bu dilin tablosunda metnin karşılığı (yoksa `None`).
+    fn lookup(self, tr: &str) -> Option<&'static str> {
+        match self {
+            Lang::Tr => None,
+            Lang::En => en::lookup(tr),
+            Lang::Zh => zh::lookup(tr),
+            Lang::Ja => ja::lookup(tr),
+            Lang::Ru => ru::lookup(tr),
+            Lang::Ko => ko::lookup(tr),
+            Lang::Es => es::lookup(tr),
+            Lang::De => de::lookup(tr),
+        }
+    }
+}
+
+static LANG: AtomicU8 = AtomicU8::new(Lang::En as u8);
 
 /// Ayardaki dili uygular. Dönüş: dil değişti mi.
 pub fn set(language: &str) -> bool {
-    let english = match language {
-        "tr" => false,
-        "en" => true,
-        _ => system_primary_language() != LANG_TURKISH,
-    };
-    ENGLISH.swap(english, Ordering::SeqCst) != english
+    let next = Lang::from_code(language)
+        .unwrap_or_else(|| Lang::from_primary_id(system_primary_language()));
+    LANG.swap(next as u8, Ordering::SeqCst) != next as u8
 }
 
 /// Windows'un görüntüleme dili (birincil dil kimliği).
@@ -31,8 +107,8 @@ fn system_primary_language() -> u16 {
     unsafe { GetUserDefaultUILanguage() & 0x3FF }
 }
 
-pub fn english() -> bool {
-    ENGLISH.load(Ordering::SeqCst)
+pub fn lang() -> Lang {
+    Lang::from_u8(LANG.load(Ordering::SeqCst))
 }
 
 /// Uygulamanın görünen adı (her dilde aynı).
@@ -42,7 +118,11 @@ pub fn app_name() -> &'static str {
 
 /// Türkçe kaynak metin → seçili dildeki karşılığı.
 pub fn t(tr: &'static str) -> &'static str {
-    if english() { en(tr) } else { tr }
+    let l = lang();
+    if l == Lang::Tr {
+        return tr;
+    }
+    l.lookup(tr).or_else(|| Lang::En.lookup(tr)).unwrap_or(tr)
 }
 
 /// Sistem olayı kartının başlığı (`services/sys_events`). `on`: mikrofon açık,
@@ -76,56 +156,6 @@ pub fn status_battery_low(critical: bool) -> &'static str {
     })
 }
 
-fn en(tr: &'static str) -> &'static str {
-    match tr {
-        // Tepsi menüsü
-        "Ayarlar…" => "Settings…",
-        "Windows görev çubuğunu gizle" => "Hide the Windows taskbar",
-        "Açılışta başlat" => "Start at login",
-        "Açılışta başlat (yalnızca kurulu sürüm)" => {
-            "Start at login (installed version only)"
-        }
-        "Çıkış" => "Quit",
-        // Uygulama simgesine sağ tık
-        "Dock'tan kaldır" => "Remove from Dock",
-        "Dock'a sabitle" => "Pin to Dock",
-        "Pencereyi kapat" => "Close window",
-        "Sık kullanılanlar" => "Frequent",
-        "Son kullanılanlar" => "Recent",
-        "Görevler" => "Tasks",
-        // Bildirimler
-        "Zamanlayıcı" => "Timer",
-        "Süre doldu" => "Time's up",
-        "Bildirimler böyle görünür" => "Notifications look like this",
-        "Uygulamaların bildirimleri bu kartlarla gelir. Tıklayınca uygulama açılır." => {
-            "App notifications arrive as cards like this. Click one to open the app."
-        }
-        // Diğer
-        "Ayarlar" => "Settings",
-        "Ses aygıtı" => "Audio device",
-        "Sistem sesleri" => "System sounds",
-        // Sistem olayı kartları
-        "Mikrofon açık" => "Microphone on",
-        "Mikrofon kapalı" => "Microphone muted",
-        "Kamera kullanımda" => "Camera in use",
-        "Kamera kapandı" => "Camera off",
-        "Şarj takıldı" => "Charger connected",
-        "Şarj çıkarıldı" => "Charger disconnected",
-        "Bluetooth bağlandı" => "Bluetooth connected",
-        "Bluetooth ayrıldı" => "Bluetooth disconnected",
-        "İnternet geri geldi" => "Internet is back",
-        "İnternet koptu" => "Internet disconnected",
-        "Giriş dili değişti" => "Input language changed",
-        "Ekran görüntüsü kaydedildi" => "Screenshot saved",
-        "Depolama aygıtı takıldı" => "Storage device connected",
-        "Depolama aygıtı çıkarıldı" => "Storage device removed",
-        "Sistem olayı" => "System event",
-        "Pil çok az kaldı" => "Battery critically low",
-        "Pil azaldı" => "Battery low",
-        _ => tr,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -138,6 +168,10 @@ mod tests {
         assert!(!set("en"), "aynı dil: değişmedi");
         assert!(set("tr"), "dil değişti");
         assert_eq!(t("Çıkış"), "Çıkış");
+        // Tablosu boş dil İngilizceye düşer.
+        set("de");
+        assert_eq!(lang(), Lang::De);
+        assert_eq!(t("Çıkış"), de::lookup("Çıkış").unwrap_or("Quit"));
         assert_eq!(app_name(), "Dockora");
         // Çevirisi olmayan metin olduğu gibi döner.
         set("en");

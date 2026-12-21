@@ -9,15 +9,21 @@
 //!   gizli kalır). Kurulum `passive`: küçük ilerleme penceresi, soru yok; NSIS
 //!   kurucusu bitince uygulamayı yeniden açar.
 //!
+//! Store (MSIX) sürümünde (`--features store`) bu modül hiçbir şey yapmaz: eklenti
+//! kayıtlı değil, denetim ve kurulum yok; güncellemeyi Microsoft Store getirir.
+//!
 //! Geliştirme derlemesinde otomatik kurulum yok (dev sürümünün üstüne yayımlanmış
 //! sürüm kurulurdu); elle denetim yalnızca bilgi verir.
 
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
+#[cfg(not(feature = "store"))]
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
+#[cfg(not(feature = "store"))]
 use tauri_plugin_updater::UpdaterExt;
 
 use crate::config::ConfigStore;
@@ -29,6 +35,7 @@ const INTERVAL: Duration = Duration::from_secs(6 * 60 * 60);
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(tag = "state", rename_all = "camelCase")]
+#[cfg_attr(feature = "store", allow(dead_code))]
 pub enum Status {
     Idle,
     Checking,
@@ -54,10 +61,13 @@ pub enum Status {
 pub struct UpdateInfo {
     pub current: String,
     pub status: Status,
+    /// Store sürümü: güncellemeler Store'dan gelir, ayarlarda denetim yok.
+    pub store: bool,
 }
 
 pub struct Updater {
     status: Mutex<Status>,
+    #[cfg_attr(feature = "store", allow(dead_code))]
     busy: AtomicBool,
 }
 
@@ -72,20 +82,26 @@ impl Updater {
     pub fn info(&self, app: &AppHandle) -> UpdateInfo {
         UpdateInfo {
             current: app.package_info().version.to_string(),
-            status: self.status.lock().unwrap().clone(),
+            status: self
+                .status
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .clone(),
+            store: cfg!(feature = "store"),
         }
     }
 }
 
+#[cfg_attr(feature = "store", allow(dead_code))]
 fn set(app: &AppHandle, status: Status) {
     let updater = app.state::<Updater>();
-    *updater.status.lock().unwrap() = status;
+    *updater.status.lock().unwrap_or_else(|e| e.into_inner()) = status;
     let _ = app.emit(UPDATE_STATUS, updater.info(app));
 }
 
 /// Arka planda düzenli denetim (ayarlarda kapatılabilir).
 pub fn spawn(app: &AppHandle) {
-    if cfg!(debug_assertions) {
+    if cfg!(debug_assertions) || cfg!(feature = "store") {
         return;
     }
     let app = app.clone();
@@ -101,8 +117,16 @@ pub fn spawn(app: &AppHandle) {
 }
 
 /// Denetle; yeni sürüm varsa indirip kur (Windows'ta uygulama kapanıp yenisi açılır).
-/// Bekleyen bir iş parçacığında çağrılmalı.
+/// Bekleyen bir iş parçacığında çağrılmalı. Store sürümünde hiçbir şey yapmaz.
 pub fn check_now(app: &AppHandle) {
+    #[cfg(not(feature = "store"))]
+    check_online(app);
+    #[cfg(feature = "store")]
+    let _ = app;
+}
+
+#[cfg(not(feature = "store"))]
+fn check_online(app: &AppHandle) {
     let updater = app.state::<Updater>();
     if updater.busy.swap(true, Ordering::SeqCst) {
         return;
@@ -120,6 +144,7 @@ pub fn check_now(app: &AppHandle) {
     updater.busy.store(false, Ordering::SeqCst);
 }
 
+#[cfg(not(feature = "store"))]
 async fn run(app: &AppHandle) -> tauri_plugin_updater::Result<()> {
     set(app, Status::Checking);
     let update = app
@@ -185,6 +210,7 @@ async fn run(app: &AppHandle) -> tauri_plugin_updater::Result<()> {
     app.restart();
 }
 
+#[cfg_attr(feature = "store", allow(dead_code))]
 fn log(msg: &str) {
     if cfg!(debug_assertions) {
         eprintln!("[updater] {msg}");

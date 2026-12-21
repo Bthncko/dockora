@@ -4,7 +4,7 @@ const num = (digits: number) =>
 const one = () => num(1);
 const zero = () => num(0);
 /** "MB/sn" (Türkçe) / "MB/s". */
-const perSec = () => (currentLang() === "en" ? "s" : "sn");
+const perSec = () => (currentLang() !== "tr" ? "s" : "sn");
 
 /** "8,2 GB" (1024 tabanı, Windows gibi). */
 export function bytes(n: number) {

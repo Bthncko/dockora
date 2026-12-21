@@ -119,7 +119,9 @@ fn user_skipped_recently() -> bool {
 
 /// Dock'un kendi ses ayarı parlaklığı değiştirdi: Windows bildirimi kart açmasın.
 pub fn mark_own_brightness() {
-    *LAST_OWN_BRIGHTNESS.lock().unwrap() = Some(Instant::now());
+    *LAST_OWN_BRIGHTNESS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
 }
 
 /// Şarkı (kendiliğinden) değişti: "sıradaki" kartı. `media.rs` çağırır.
@@ -135,7 +137,7 @@ pub fn track_changed(
         return;
     }
     {
-        let mut last = LAST_NEXT_UP.lock().unwrap();
+        let mut last = LAST_NEXT_UP.lock().unwrap_or_else(|e| e.into_inner());
         if last.is_some_and(|t| t.elapsed() < NEXT_UP_GAP) {
             return;
         }

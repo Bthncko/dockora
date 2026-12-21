@@ -1,4 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { listen } from "@tauri-apps/api/event";
 import {
   commands,
@@ -69,7 +77,8 @@ export function FlyoutWindow() {
   // Etkin profille birleşmiş ayar (Rust hesaplar); gelene dek düz ayar.
   const profile = useService<FlyoutProfileState>(commands.flyoutProfileState, events.flyoutProfile);
   const f = profile?.flyouts ?? config?.flyouts;
-  const st = normStyle(f?.style ?? ({} as FlyoutsConfig["style"]));
+  const fStyle = f?.style;
+  const st = useMemo(() => normStyle(fStyle ?? ({} as FlyoutsConfig["style"])), [fStyle]);
   const zoom = (config ? uiScale(config.theme) : 1) * st.scale;
   // Ada kipi: kartlar tek bir hapta (win/island.rs); kapalıyken her şey eskisi gibi.
   const island = !!f?.enabled && !!f.island?.enabled;
@@ -168,6 +177,11 @@ export function FlyoutWindow() {
     return () => ro.disconnect();
   }, [visible, kind, zoom, island]);
 
+  const closeCard = useCallback(() => setLeaving(true), []);
+  const islandFill = useMemo(
+    () => (config ? fillOf(islandStyle(st), config.theme, systemAccent, album) : null),
+    [st, config?.theme, systemAccent, album], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   if (f && config && island) {
     return (
       <IslandWindow
@@ -176,13 +190,13 @@ export function FlyoutWindow() {
         f={f}
         st={st}
         theme={config.theme}
-        fill={fillOf(islandStyle(st), config.theme, systemAccent, album)}
+        fill={islandFill}
         zoom={zoom}
         enterMs={enterMs}
         exitMs={exitMs}
         media={media}
         onHover={setHover}
-        onClose={() => setLeaving(true)}
+        onClose={closeCard}
       />
     );
   }

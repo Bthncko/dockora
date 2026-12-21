@@ -120,7 +120,23 @@ fn lookup(title: &str, artist: &str, album: &str, duration: u32) -> Result<Optio
     }
     // Bulunamadı ya da yalnız düz söz var: aramada süresi tutan zaman damgalı kayıt olabilir.
     let list = get_json("search", &[("track_name", title), ("artist_name", artist)])?;
-    Ok(list.as_ref().and_then(|l| pick_search(l, duration)))
+    if let Some(found) = list.as_ref().and_then(|l| pick_search(l, duration)) {
+        return Ok(Some(found));
+    }
+    // Şarkı değişirken oynatıcı bir an eski şarkının süresini bildirebilir; ad + sanatçı +
+    // albüm üçü birden tutuyorsa süresiz tam eşleşme de güvenilirdir.
+    if duration == 0 || album.is_empty() {
+        return Ok(None);
+    }
+    let loose = get_json(
+        "get",
+        &[
+            ("track_name", title),
+            ("artist_name", artist),
+            ("album_name", album),
+        ],
+    )?;
+    Ok(loose.as_ref().and_then(synced_of))
 }
 
 /// Şarkının zaman damgalı sözü (LRC metni); yoksa `null`. Ayar kapalıysa hiç istek yapılmaz.

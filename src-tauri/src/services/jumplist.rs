@@ -172,7 +172,7 @@ static IDS: Mutex<IdCache> = Mutex::new(IdCache {
 /// exe (küçük harf) → `shell:AppsFolder` kimliği. `refresh`: bulunamadıysa
 /// yeniden tara (en çok dakikada bir; yeni kurulan uygulamalar için).
 fn apps_folder_ids(refresh: bool) -> HashMap<String, String> {
-    let mut cache = IDS.lock().unwrap();
+    let mut cache = IDS.lock().unwrap_or_else(|e| e.into_inner());
     let stale = match cache.built {
         None => true,
         Some(at) => refresh && at.elapsed() > Duration::from_secs(60),

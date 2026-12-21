@@ -1,4 +1,4 @@
-import { t } from "../../lib/i18n";
+import { currentLang, t } from "../../lib/i18n";
 // Open-Meteo (bölüm 6.3). Ticari olmayan kullanımda anahtarsız; sınır günde
 // 10.000 istek (open-meteo.com/en/pricing). Yanıtta CORS başlığı var (denendi),
 // bu yüzden istek doğrudan frontend'den.
@@ -173,7 +173,7 @@ export async function searchPlaces(query: string): Promise<Place[]> {
   const url = new URL("https://geocoding-api.open-meteo.com/v1/search");
   url.searchParams.set("name", query);
   url.searchParams.set("count", "8");
-  url.searchParams.set("language", "tr");
+  url.searchParams.set("language", currentLang());
   url.searchParams.set("format", "json");
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Open-Meteo ${res.status}`);

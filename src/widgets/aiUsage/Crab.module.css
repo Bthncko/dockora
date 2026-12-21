@@ -1,9 +1,11 @@
-/* Yalnız transform/opacity. Hareket azaltılınca global.css animasyonları 1 ms'ye
-   indirir (dolgu kipi yok → durağan hâle döner), burada ayrıca iş yok. */
+/* Yalnız transform. Boştaki hareketler sonsuz döngü DEĞİL: Crab.tsx belirli aralıklarla
+   kısa, tek seferlik "patlamalar" başlatır (data-shuffle / data-blink / data-snap). Sonsuz
+   animasyon, SVG alt öğelerinde (compositor'a çıkmaz) saydam pencerede her karede ana
+   iş parçacığını çizdiriyordu (boşta dock ~%20 CPU). Hareket azaltılınca global.css
+   animasyonları 1 ms'ye indirir. */
 .crab {
   flex: none;
   overflow: visible;
-  animation: shuffle 11s ease-in-out infinite;
 }
 
 .eyes,
@@ -16,11 +18,6 @@
 
 .eyes {
   transform-origin: center;
-  animation: blink 5s infinite;
-}
-
-.pincer {
-  animation: snap 7s infinite;
 }
 
 .clawL {
@@ -33,72 +30,77 @@
 
 .legs {
   transform-origin: center top;
-  animation: scuttle 11s steps(1, end) infinite;
+}
+
+/* Eski 11 sn'lik döngünün %62-%92 aralığı (3,3 sn). */
+.crab[data-shuffle] {
+  animation: shuffle 3.3s ease-in-out 1;
+}
+
+.crab[data-shuffle] .legs {
+  animation: scuttle 3.3s steps(1, end) 1;
+}
+
+/* Eski 5 sn'lik döngünün %92-%100 aralığı (0,4 sn). */
+.crab[data-blink] .eyes {
+  animation: blink 0.4s 1;
+}
+
+/* Eski 7 sn'lik döngünün %20-%28 aralığı (0,56 sn). */
+.crab[data-snap] .pincer {
+  animation: snap 0.56s 1;
 }
 
 @keyframes shuffle {
   0%,
-  62%,
   100% {
     transform: translate(0, 0);
   }
-  66% {
+  13% {
     transform: translate(-1px, 0);
   }
-  72% {
+  33% {
     transform: translate(-1px, -1px);
   }
-  76% {
+  47% {
     transform: translate(-1px, 0);
   }
-  86% {
+  80% {
     transform: translate(1px, 0);
-  }
-  92% {
-    transform: translate(0, 0);
   }
 }
 
 @keyframes blink {
   0%,
-  92%,
   100% {
     transform: scaleY(1);
   }
-  95% {
+  37.5% {
     transform: scaleY(0.15);
   }
 }
 
 @keyframes snap {
   0%,
-  20%,
-  28%,
   100% {
     transform: translateY(0);
   }
-  22%,
-  26% {
-    transform: translateY(-1px);
-  }
-  24% {
+  25%,
+  75% {
     transform: translateY(-1px);
   }
 }
 
 @keyframes scuttle {
   0%,
-  62%,
+  27%,
+  60%,
   100% {
     transform: scaleX(1);
   }
-  66%,
-  76% {
+  13%,
+  47% {
     transform: scaleX(0.9);
-  }
-  70%,
-  80% {
-    transform: scaleX(1);
   }
 }
 
@@ -112,7 +114,7 @@
 }
 
 :hover > .crab .pincer {
-  animation: snapFast 0.6s infinite;
+  animation: snapFast 0.6s steps(1, end) infinite;
 }
 
 @keyframes wiggle {
@@ -141,7 +143,8 @@
 
 /* Çalışıyor (Dynamic Island canlı etkinliği): bacaklar hızlı, kıskaçlar tıkırdar, gövde zıplar. */
 .crab[data-working] {
-  animation: working 0.46s ease-in-out infinite;
+  /* 1 px'lik zıplama: kare kare (steps) → yalnızca değer değişince çizilir. */
+  animation: working 0.46s steps(1, end) infinite;
 }
 
 .crab[data-working] .legs {
@@ -149,7 +152,7 @@
 }
 
 .crab[data-working] .pincer {
-  animation: snapFast 0.5s infinite;
+  animation: snapFast 0.5s steps(1, end) infinite;
 }
 
 .crab[data-working] .eyes {

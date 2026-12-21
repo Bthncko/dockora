@@ -120,7 +120,7 @@ pub fn toggle(app: &AppHandle, widget_id: String, anchor: Anchor) -> AppResult<(
     // Panel açılırken pencere önizlemesi kapanır (8.3).
     super::preview::hide(app);
     let seq = {
-        let mut s = STATE.lock().unwrap();
+        let mut s = STATE.lock().unwrap_or_else(|e| e.into_inner());
         if s.current.as_deref() == Some(widget_id.as_str()) {
             drop(s);
             request_close(app);
@@ -143,14 +143,18 @@ pub fn toggle(app: &AppHandle, widget_id: String, anchor: Anchor) -> AppResult<(
 
 /// Bir panel açık ya da açılmakta (önizleme bu sırada açılmaz, 8.3).
 pub fn is_open() -> bool {
-    STATE.lock().unwrap().current.is_some()
+    STATE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .current
+        .is_some()
 }
 
 /// Popup sayfası paneli çizdi; `width`/`height` panelin mantıksal boyutu
 /// (pencere her yönde `SHADOW_PAD` büyük). Gösterilmediyse `None`.
 pub fn ready(app: &AppHandle, seq: u64, width: f64, height: f64) -> AppResult<Option<Placed>> {
     let anchor = {
-        let s = STATE.lock().unwrap();
+        let s = STATE.lock().unwrap_or_else(|e| e.into_inner());
         if s.seq != seq || s.current.is_none() {
             return Ok(None); // bu arada kapandı ya da başka panel istendi
         }
@@ -208,7 +212,7 @@ pub fn ready(app: &AppHandle, seq: u64, width: f64, height: f64) -> AppResult<Op
 /// `seq` eski bir açılışa aitse (bu arada başka panel açıldı) yok sayılır.
 pub fn hide(app: &AppHandle, seq: Option<u64>) -> AppResult<()> {
     {
-        let mut s = STATE.lock().unwrap();
+        let mut s = STATE.lock().unwrap_or_else(|e| e.into_inner());
         if seq.is_some_and(|q| q != s.seq) {
             return Ok(());
         }
@@ -223,7 +227,7 @@ pub fn hide(app: &AppHandle, seq: Option<u64>) -> AppResult<()> {
 /// Sayfadan animasyonla kapanmasını iste; yanıt gelmezse yine de gizle.
 fn request_close(app: &AppHandle) {
     let seq = {
-        let mut s = STATE.lock().unwrap();
+        let mut s = STATE.lock().unwrap_or_else(|e| e.into_inner());
         s.current = None;
         s.seq
     };
@@ -233,7 +237,7 @@ fn request_close(app: &AppHandle) {
         std::thread::sleep(CLOSE_FALLBACK);
         // Bu arada yeni panel açıldıysa (seq değişti) dokunma.
         let stale = {
-            let s = STATE.lock().unwrap();
+            let s = STATE.lock().unwrap_or_else(|e| e.into_inner());
             s.seq == seq && s.current.is_none()
         };
         if stale
@@ -247,7 +251,7 @@ fn request_close(app: &AppHandle) {
 
 fn on_blur(app: &AppHandle) {
     {
-        let mut s = STATE.lock().unwrap();
+        let mut s = STATE.lock().unwrap_or_else(|e| e.into_inner());
         let Some(id) = s.current.clone() else { return };
         s.closed_by_blur = Some((id, Instant::now()));
     }

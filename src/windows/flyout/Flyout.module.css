@@ -122,10 +122,9 @@
   --fill-solid: #fff;
   --on-fill: #1c1c1e;
   color: var(--text);
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
-    0 8px 24px rgba(0, 0, 0, 0.38),
-    0 1px 4px rgba(0, 0, 0, 0.3);
+  /* Gölge/kenar çizgisi yok: pencere bölgesi dikdörtgen olduğundan gölge uçlarda
+     kırpılıp hapın yanlarında silik bir hale bırakıyordu. Hap düz siyah kalır. */
+  box-shadow: none;
   cursor: default;
   user-select: none;
   pointer-events: auto;
@@ -134,17 +133,12 @@
     height var(--fly-enter) var(--fly-ease),
     border-radius var(--fly-enter) var(--fly-ease),
     opacity 160ms ease,
-    background-color 500ms ease,
-    box-shadow 220ms ease;
+    background-color 500ms ease;
 }
 
 /* Pomodoro molası: hap yeşilimsi bir tona geçer. */
 .island[data-tone="break"] {
   background: #04140b;
-  box-shadow:
-    inset 0 0 0 1px rgba(52, 209, 122, 0.3),
-    0 8px 24px rgba(0, 0, 0, 0.38),
-    0 1px 4px rgba(0, 0, 0, 0.3);
 }
 
 /* Sayaç bitti: hap kısa süre titrer (büyümeyi JS açar). */
@@ -219,6 +213,21 @@
   transition-delay: 0s;
 }
 
+/* Görünmeyen içerikte sonsuz animasyon çalışmaz (yengeç, dalga, noktalar, halka...): saydam
+   katman da her karede boyama / kare üretmesin. Gerçek hapta olan her şey `data-gone`
+   olmayan taraftadır; kapalı hap ya da saklı ada tümüyle durur. */
+.islandInner[data-gone] *,
+.islandInner[data-gone] *::before,
+.islandInner[data-gone] *::after,
+.islandIdle[data-gone] *,
+.islandIdle[data-gone] *::before,
+.islandIdle[data-gone] *::after,
+.island[data-hidden] *,
+.island[data-hidden] *::before,
+.island[data-hidden] *::after {
+  animation-play-state: paused !important;
+}
+
 /* İçerik türü değişince yerinde yumuşak geçiş (hap kapanıp açılmaz). */
 .islandSwap {
   animation: islandSwap 200ms ease both;
@@ -264,7 +273,8 @@
 }
 
 .islandWave[data-playing] i {
-  animation: islandWave 900ms ease-in-out infinite;
+  /* Adımlı: yalnızca transform, saniyede ~20 kare (boşta pencere her karede boyanmasın). */
+  animation: islandWave 900ms steps(9, end) infinite;
 }
 
 .islandWave i:nth-child(2) {
@@ -329,7 +339,7 @@
   border-radius: 50%;
   background: #d97757;
   opacity: 0.35;
-  animation: islandDot 1s ease-in-out infinite;
+  animation: islandDot 1s steps(10, end) infinite;
 }
 
 .islandDots i:nth-child(2) {
@@ -1614,13 +1624,13 @@ button.iconBtn:hover {
   border-radius: 50%;
   background: var(--act);
   box-shadow: 0 0 6px var(--act);
-  animation: liveDot 1.8s ease-in-out infinite;
+  /* Yalnız opaklık (kompozitörde): gölge animasyonu her karede yeniden boyar. */
+  animation: liveDot 1.8s steps(12, end) infinite;
 }
 
 @keyframes liveDot {
   50% {
     opacity: 0.45;
-    box-shadow: 0 0 2px var(--act);
   }
 }
 
@@ -2228,6 +2238,10 @@ button.iconBtn:hover {
   font-weight: 600;
   color: var(--act);
   white-space: nowrap;
+  /* Uzun dillerde (Almanca, Rusça) kartı taşırmasın. */
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .rainStrip {

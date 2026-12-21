@@ -10,11 +10,11 @@ import {
 } from "../../lib/ipc";
 import { updateConfig } from "../../lib/store";
 import { useService } from "../../lib/useService";
-import { Card, Row, Section, Segmented, Toggle } from "./controls";
+import { Card, Row, Section, Segmented, Select, Toggle } from "./controls";
 import { NotificationSound } from "./NotificationSound";
 import { NotifyPlacement } from "./NotifyPlacement";
 import styles from "./Settings.module.css";
-import { t } from "../../lib/i18n";
+import { LANGUAGES, t } from "../../lib/i18n";
 
 export function General({ config }: { config: Config }) {
   const [autostart, setAutostart] = useState<AutostartState | null>(null);
@@ -33,16 +33,24 @@ export function General({ config }: { config: Config }) {
           label={t("Dil · Language")}
           hint={t("Dock'un dili. Otomatik: Windows'un görüntüleme dilini kullanır.")}
         >
-          <Segmented<Config["language"]>
+          <Select<Config["language"]>
             label={t("Dil · Language")}
             value={config.language}
-            options={[
-              { value: "auto", label: "Auto" },
-              { value: "tr", label: "Türkçe" },
-              { value: "en", label: "English" },
-            ]}
+            options={[{ value: "auto", label: "Auto" }, ...LANGUAGES]}
             onChange={(language) => updateConfig((c) => ({ ...c, language }))}
           />
+        </Row>
+        <Row
+          label={t("İlk açılış rehberi")}
+          hint={t("Dil, tema, dock stili ve göstergeleri adım adım seçtiren kısa rehber.")}
+        >
+          <button
+            type="button"
+            className={styles.button}
+            onClick={() => updateConfig((c) => ({ ...c, onboarded: false }))}
+          >
+            {t("Rehberi yeniden aç")}
+          </button>
         </Row>
         <Row
           label={t("Windows görev çubuğunu gizle")}
@@ -74,7 +82,7 @@ export function General({ config }: { config: Config }) {
         <Row
           label={t("Pencereler dock'a küçülsün")}
           hint={t(
-            "Küçültülen pencere dock'taki ikonuna girer, dock'tan açınca ikondan çıkar (macOS tarzı). Açıkken bu pencerelerde Windows'un kendi küçültme/büyütme animasyonları kapanır.",
+            "Küçültülen pencere dock'taki ikonuna girer, dock'tan açınca ikondan çıkar. Açıkken bu pencerelerde Windows'un kendi küçültme/büyütme animasyonları kapanır.",
           )}
         >
           <Toggle
@@ -130,30 +138,40 @@ export function General({ config }: { config: Config }) {
 
       <h3 className={styles.subTitle}>{t("Güncellemeler")}</h3>
       <Card>
-        <Row
-          label={t("Otomatik güncelle")}
-          hint={t(
-            "Yeni sürüm çıkınca arka planda indirilir ve kurulur; dock birkaç saniyeliğine kapanıp yeniden açılır.",
-          )}
-        >
-          <Toggle
+        {!update?.store && (
+          <Row
             label={t("Otomatik güncelle")}
-            checked={config.autoUpdate}
-            onChange={(on) => updateConfig((c) => ({ ...c, autoUpdate: on }))}
-          />
-        </Row>
+            hint={t(
+              "Yeni sürüm çıkınca arka planda indirilir ve kurulur; dock birkaç saniyeliğine kapanıp yeniden açılır.",
+            )}
+          >
+            <Toggle
+              label={t("Otomatik güncelle")}
+              checked={config.autoUpdate}
+              onChange={(on) => updateConfig((c) => ({ ...c, autoUpdate: on }))}
+            />
+          </Row>
+        )}
         <Row
           label={update ? t("Sürüm {v}", { v: update.current }) : t("Sürüm")}
-          hint={update ? describe(update.status) : undefined}
+          hint={
+            update?.store
+              ? t("Güncellemeler Microsoft Store'dan gelir.")
+              : update
+                ? describe(update.status)
+                : undefined
+          }
         >
-          <button
-            type="button"
-            className={styles.button}
-            disabled={busy}
-            onClick={() => commands.checkUpdate().catch(report("check_update"))}
-          >
-            {t("Şimdi denetle")}
-          </button>
+          {!update?.store && (
+            <button
+              type="button"
+              className={styles.button}
+              disabled={busy}
+              onClick={() => commands.checkUpdate().catch(report("check_update"))}
+            >
+              {t("Şimdi denetle")}
+            </button>
+          )}
         </Row>
       </Card>
 

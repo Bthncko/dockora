@@ -100,7 +100,7 @@ function DockLook({ ed }: { ed: DockEdit }) {
               { value: "floating", label: t("Yüzen") },
               { value: "island", label: t("Ada") },
               { value: "minimal", label: "Minimal" },
-              { value: "macos", label: "macOS" },
+              { value: "macos", label: t("Klasik Dock") },
             ]}
             onChange={(preset) =>
               ed.change(

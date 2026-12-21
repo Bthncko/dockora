@@ -303,17 +303,17 @@ static GEOMETRY: Mutex<Geometry> = Mutex::new(Geometry {
 
 /// Config'teki dock geometrisini yerleşime bildirir (çağıran ardından yeniden yerleştirir).
 pub fn set_spec(config: &Config) {
-    GEOMETRY.lock().unwrap().spec = Spec::from_dock(&config.theme.dock);
+    GEOMETRY.lock().unwrap_or_else(|e| e.into_inner()).spec = Spec::from_dock(&config.theme.dock);
 }
 
 pub fn spec() -> Spec {
-    GEOMETRY.lock().unwrap().spec
+    GEOMETRY.lock().unwrap_or_else(|e| e.into_inner()).spec
 }
 
 /// Sayfa çubuğun gerçek genişliğini bildirdi (fiziksel piksel, "content" kipi).
 pub fn set_content_width(hwnd: HWND, px: i32) {
     let changed = {
-        let mut g = GEOMETRY.lock().unwrap();
+        let mut g = GEOMETRY.lock().unwrap_or_else(|e| e.into_inner());
         let px = px.max(0);
         let changed = g.content_px != px;
         g.content_px = px;
@@ -335,7 +335,7 @@ pub fn reposition(hwnd: HWND) -> AppResult<()> {
     let reserved = appbar::set_pos(hwnd, monitor, thickness, spec.reserve)
         .unwrap_or_else(|| edge_strip(monitor, thickness));
     {
-        let mut g = GEOMETRY.lock().unwrap();
+        let mut g = GEOMETRY.lock().unwrap_or_else(|e| e.into_inner());
         g.reserved = Some(reserved);
         g.pad = pad;
         g.thickness = thickness;
@@ -376,7 +376,7 @@ pub fn refresh_region(hwnd: HWND) {
 
 /// Büyütme sırasında görünür/tıklanır bölgeyi tüm pencereye açar / bara daraltır.
 pub fn set_expanded(hwnd: HWND, expanded: bool) {
-    GEOMETRY.lock().unwrap().expanded = expanded;
+    GEOMETRY.lock().unwrap_or_else(|e| e.into_inner()).expanded = expanded;
     apply_region(hwnd);
     if !expanded {
         appbar::poke_autohide();
@@ -385,12 +385,12 @@ pub fn set_expanded(hwnd: HWND, expanded: bool) {
 
 /// Büyütme / sürükleme sürüyor (otomatik gizlenme beklesin).
 pub fn is_expanded() -> bool {
-    GEOMETRY.lock().unwrap().expanded
+    GEOMETRY.lock().unwrap_or_else(|e| e.into_inner()).expanded
 }
 
 /// Otomatik gizlenme (8.10): bölgeyi kenardaki tetik şeridine indir / geri aç.
 pub fn set_hidden(hwnd: HWND, hidden: bool) {
-    GEOMETRY.lock().unwrap().hidden = hidden;
+    GEOMETRY.lock().unwrap_or_else(|e| e.into_inner()).hidden = hidden;
     apply_region(hwnd);
 }
 
@@ -405,7 +405,7 @@ unsafe fn set_region(hwnd: HWND, region: HRGN) {
 
 fn apply_region(hwnd: HWND) {
     let (expanded, hidden, reserved, pad, thickness, content_px, scale, spec) = {
-        let g = GEOMETRY.lock().unwrap();
+        let g = GEOMETRY.lock().unwrap_or_else(|e| e.into_inner());
         (
             g.expanded,
             g.hidden,
@@ -453,7 +453,7 @@ fn apply_region(hwnd: HWND) {
 
 /// Bar şeridi (fiziksel piksel, ekran koordinatı); popup'lar bunun üstüne açılır.
 pub fn reserved_rect() -> Option<RECT> {
-    GEOMETRY.lock().unwrap().reserved
+    GEOMETRY.lock().unwrap_or_else(|e| e.into_inner()).reserved
 }
 
 /// Görünen dock şekli (fiziksel piksel, ekran koordinatı): paneller, önizleme ve
@@ -461,7 +461,7 @@ pub fn reserved_rect() -> Option<RECT> {
 /// şeridin kendisidir; yüzen / dar dock'ta çubuğun görünen dikdörtgeni.
 pub fn shape_rect() -> Option<RECT> {
     let (reserved, pad, thickness, content_px, scale, spec) = {
-        let g = GEOMETRY.lock().unwrap();
+        let g = GEOMETRY.lock().unwrap_or_else(|e| e.into_inner());
         (
             g.reserved?,
             g.pad,

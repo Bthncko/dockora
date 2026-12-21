@@ -74,7 +74,10 @@ fn read() -> IslandLive {
     let now = camera::now_ms();
     IslandLive {
         mic: camera::scan("microphone").map(source),
-        camera: camera::scan("webcam").map(source),
+        // Kayıt defteri bazı uygulamalarda/sürümlerde boş kalır; Frame Server izleyicisi yedek.
+        camera: camera::scan("webcam").map(source).or_else(|| {
+            super::sensor_activity::camera_user().map(|(name, since)| Source { name, since })
+        }),
         capture: pick_capture(
             camera::scan("graphicsCaptureProgrammatic").map(source),
             camera::scan("graphicsCaptureWithoutBorder").map(source),

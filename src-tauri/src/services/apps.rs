@@ -77,15 +77,19 @@ impl AppsService {
     }
 
     pub fn items(&self) -> Vec<AppItem> {
-        self.snapshot.lock().unwrap().items.clone()
+        self.snapshot
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .items
+            .clone()
     }
 
     pub(crate) fn refresh_soon(&self) {
-        let _ = self.wake.lock().unwrap().send(());
+        let _ = self.wake.lock().unwrap_or_else(|e| e.into_inner()).send(());
     }
 
     fn find(&self, id: &str) -> AppResult<(AppItem, AppMeta, isize)> {
-        let snap = self.snapshot.lock().unwrap();
+        let snap = self.snapshot.lock().unwrap_or_else(|e| e.into_inner());
         let item = snap
             .items
             .iter()
@@ -132,7 +136,7 @@ impl AppsService {
     /// AUMID ile başlat (bildirimi gönderen uygulama).
     pub fn bring_aumid(&self, aumid: &str) -> AppResult<()> {
         let hwnd = {
-            let snap = self.snapshot.lock().unwrap();
+            let snap = self.snapshot.lock().unwrap_or_else(|e| e.into_inner());
             snap.items
                 .iter()
                 .find(|i| i.id.eq_ignore_ascii_case(aumid))
@@ -156,11 +160,9 @@ impl AppsService {
         // AUMID önceden çözülemediyse (açılışta kabuk hazır değildi) şimdi yeniden
         // dene: tarayıcı web uygulamasının exe'si yalnızca düz tarayıcıyı açar.
         let fresh = match (&meta.launch, &meta.aumid) {
-            (Some(launcher::LaunchTarget::Exe(_)), Some(aumid)) => {
-                shell_info(Some(aumid), None)
-                    .aumid_resolves
-                    .then(|| launcher::LaunchTarget::Aumid(aumid.clone()))
-            }
+            (Some(launcher::LaunchTarget::Exe(_)), Some(aumid)) => shell_info(Some(aumid), None)
+                .aumid_resolves
+                .then(|| launcher::LaunchTarget::Aumid(aumid.clone())),
             _ => None,
         };
         let target = fresh
@@ -299,7 +301,7 @@ impl AppsService {
             }
             menu.append(&PredefinedMenuItem::separator(app)?)?;
         }
-        *JUMP_TARGETS.lock().unwrap() = (meta.exe.clone(), targets);
+        *JUMP_TARGETS.lock().unwrap_or_else(|e| e.into_inner()) = (meta.exe.clone(), targets);
 
         menu.append(&MenuItem::with_id(
             app,
@@ -329,10 +331,9 @@ impl AppsService {
         if !item.windows.is_empty() {
             let close_label = if item.windows.len() == 1 {
                 crate::i18n::t("Pencereyi kapat").to_string()
-            } else if crate::i18n::english() {
-                format!("Close all windows ({})", item.windows.len())
             } else {
-                format!("Tüm pencereleri kapat ({})", item.windows.len())
+                crate::i18n::t("Tüm pencereleri kapat ({n})")
+                    .replace("{n}", &item.windows.len().to_string())
             };
             menu.append(&MenuItem::with_id(
                 app,
@@ -375,7 +376,7 @@ pub fn handle_menu_event(app: &AppHandle, menu_id: &str) {
     };
     if action == "jump" {
         let (exe, target) = {
-            let jump = JUMP_TARGETS.lock().unwrap();
+            let jump = JUMP_TARGETS.lock().unwrap_or_else(|e| e.into_inner());
             (
                 jump.0.clone(),
                 id.parse::<usize>()
@@ -450,7 +451,7 @@ pub fn spawn_poller(app: AppHandle, wake: Receiver<()>) {
                 );
                 let service = app.state::<AppsService>();
                 let changed = {
-                    let mut snap = service.snapshot.lock().unwrap();
+                    let mut snap = service.snapshot.lock().unwrap_or_else(|e| e.into_inner());
                     let changed = snap.items != items;
                     snap.items = items.clone();
                     snap.meta = meta;
@@ -477,7 +478,9 @@ pub fn spawn_poller(app: AppHandle, wake: Receiver<()>) {
 
 fn build(app: &AppHandle, cache: &mut PollerCache) -> (Vec<AppItem>, HashMap<String, AppMeta>) {
     let own_pid = std::process::id();
-    let pinned = app.state::<ConfigStore>().get().widgets.apps.pinned;
+    let pinned = app
+        .state::<ConfigStore>()
+        .with(|c| c.widgets.apps.pinned.clone());
 
     let fg = focus::foreground();
     if fg != 0 && focus::window_pid(fg) != own_pid {

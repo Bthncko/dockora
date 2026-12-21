@@ -104,7 +104,7 @@ pub fn active() -> bool {
 
 fn send(msg: Msg) {
     if let Some(tx) = TX.get() {
-        let _ = tx.lock().unwrap().send(msg);
+        let _ = tx.lock().unwrap_or_else(|e| e.into_inner()).send(msg);
     }
 }
 

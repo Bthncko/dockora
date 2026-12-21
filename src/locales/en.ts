@@ -541,8 +541,8 @@ export const EN: Record<string, string> = {
   Akıllı: "Smart",
   "Her zaman": "Always",
   "Pencereler dock'a küçülsün": "Minimize windows into the dock",
-  "Küçültülen pencere dock'taki ikonuna girer, dock'tan açınca ikondan çıkar (macOS tarzı). Açıkken bu pencerelerde Windows'un kendi küçültme/büyütme animasyonları kapanır.":
-    "A minimized window flies into its icon in the dock and comes back out when opened (macOS style). While on, Windows' own minimize/maximize animations are off for these windows.",
+  "Küçültülen pencere dock'taki ikonuna girer, dock'tan açınca ikondan çıkar. Açıkken bu pencerelerde Windows'un kendi küçültme/büyütme animasyonları kapanır.":
+    "A minimized window flies into its icon in the dock and comes back out when opened. While on, Windows' own minimize/maximize animations are off for these windows.",
   "Bildirimler dock tarzında": "Dock-style notifications",
   "Uygulama bildirimleri sade kartlarla çıkar (yeri aşağıdan seçilir); Windows'un kutucukları kapanır, bildirimler bildirim merkezinde kalır. Kapatınca (ya da dock kapanınca) Windows'unkiler geri gelir.":
     "App notifications appear as simple cards (you pick where, below); Windows' own pop-ups are turned off and notifications stay in the notification center. When you turn this off (or quit the dock) Windows' own come back.",
@@ -1046,8 +1046,11 @@ export const EN: Record<string, string> = {
   "Kalan süre hapta akar; bitince hap kısa süre titreyip büyür. Üzerine gelince duraklat, +1 dk ve sıfırla düğmeleri açılır; pomodoro molasında hap yeşile döner.":
     "The remaining time runs in the pill; when it ends the pill shakes briefly and grows. Hovering shows pause, +1 min and reset; the pill turns green during a pomodoro break.",
   Kronometre: "Stopwatch",
+  "+1 dk": "+1 min",
   "Geçen süre hapta akar; üzerine gelince duraklat ve sıfırla düğmeleri açılır.":
     "The elapsed time runs in the pill; hovering shows pause and reset.",
+  Pomodoro: "Pomodoro",
+  "Güncellemeler Microsoft Store'dan gelir.": "Updates come from the Microsoft Store.",
   "Pomodoro odak süresi": "Pomodoro focus length",
   "Pomodoro mola süresi": "Pomodoro break length",
   "Odak bitince mola, mola bitince yeni tur kendiliğinden başlar.":
@@ -1262,7 +1265,7 @@ export const EN: Record<string, string> = {
   "Gece Mavisi": "Midnight Blue",
   "Minimal Beyaz": "Minimal White",
   Kâğıt: "Paper",
-  macOS: "macOS",
+  "Klasik Dock": "Classic Dock",
   Neon: "Neon",
   "Bildirimler nereye gelsin": "Where notifications go",
   "Ada açıkken uygulama bildirimleri bildirim kartı olarak, hapın içinden kısa bir damla olarak ya da ikisi birden gelir. Damlada simge ve başlık görünür; üzerine gelince tam metin açılır, tıklayınca uygulama açılır.":
@@ -1326,4 +1329,39 @@ export const EN: Record<string, string> = {
   Şiddet: "Intensity",
   "Olasılık %{p}": "Chance {p}%",
   "+2 sa": "+2 h",
+
+  // --- İlk açılış rehberi ---------------------------------------------------------
+  "İlk açılış rehberi": "Welcome guide",
+  "Dil, tema, dock stili ve göstergeleri adım adım seçtiren kısa rehber.":
+    "A short guide that walks you through language, theme, dock style and indicators.",
+  "Rehberi yeniden aç": "Open the guide again",
+  "Dock hangi dilde konuşsun? Sonradan Ayarlar → Genel'den değiştirebilirsin.":
+    "Which language should the dock use? You can change it later in Settings → General.",
+  "Bir tema dock'un rengini, zeminini ve kart stilini birlikte değiştirir.":
+    "A theme changes the dock's colors, background and card style together.",
+  "Dock ekranın kenarına yaslı bir şerit, kenardan ayrık bir çubuk ya da ortada bir ada olabilir.":
+    "The dock can be a strip along the screen edge, a floating bar, or an island in the middle.",
+  "Dock'un yeri": "Dock position",
+  "Ekranın altı": "Bottom of the screen",
+  "Dynamic Island açıkken müzik, zamanlayıcı, indirme ve bildirimler ekranın üstünde tek bir hapta toplanır.":
+    "With Dynamic Island on, music, timers, downloads and notifications gather in a single pill at the top of the screen.",
+  "Çalan parça": "Now playing",
+  "Kapalıyken kartlar ayrı ayrı çıkar.": "When off, cards appear separately.",
+  "Ses ve parlaklık tuşlarına basınca Windows'un kendi göstergesi yerine dock'un kartı çıksın mı?":
+    "When you press the volume or brightness keys, show the dock's card instead of Windows' own indicator?",
+  "Ses ve parlaklık göstergesini değiştir": "Replace the volume and brightness indicator",
+  "Kapalıyken Windows'un göstergesi görünür; istediğin an açabilirsin.":
+    "When off, Windows' indicator is shown; you can turn this on any time.",
+  Dil: "Language",
+  "Dock görünümü": "Dock look",
+  Hazırsın: "You're all set",
+  "{ad} uygulamasına hoş geldin": "Welcome to {ad}",
+  "Adım {n} / {m}": "Step {n} of {m}",
+  "Ayarları istediğin zaman buradan değiştirebilirsin.":
+    "You can change these settings any time from here.",
+  "Her değişiklik dock'ta hemen görünür.": "Every change shows up on the dock right away.",
+  Atla: "Skip",
+  Geri: "Back",
+  Bitir: "Finish",
+  İleri: "Next",
 };

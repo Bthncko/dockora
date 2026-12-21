@@ -227,7 +227,7 @@ impl Tracker {
                     while t
                         .samples
                         .front()
-                        .is_some_and(|s| now - s.0 > SPEED_WINDOW_MS)
+                        .is_some_and(|s| now.saturating_sub(s.0) > SPEED_WINDOW_MS)
                     {
                         t.samples.pop_front();
                     }
@@ -259,7 +259,10 @@ impl Tracker {
             .iter()
             .filter(|(name, t)| {
                 let present = temps.iter().any(|e| &e.name == *name);
-                !present || (t.kind == Kind::Tmp && now - t.last_growth > TMP_IDLE_MS && t.grew)
+                !present
+                    || (t.kind == Kind::Tmp
+                        && now.saturating_sub(t.last_growth) > TMP_IDLE_MS
+                        && t.grew)
             })
             .map(|(n, _)| n.clone())
             .collect();
@@ -287,7 +290,8 @@ impl Tracker {
                 }
             }
         }
-        self.finished.retain(|f| now - f.at <= FINISHED_KEEP_MS);
+        self.finished
+            .retain(|f| now.saturating_sub(f.at) <= FINISHED_KEEP_MS);
         self.finished.truncate(FINISHED_MAX);
 
         // Önizlenecek etkin indirmeler (yaratılış sırasıyla).
@@ -296,7 +300,7 @@ impl Tracker {
             .iter()
             .filter(|(_, t)| t.grew && (t.kind != Kind::Tmp || t.last_size >= TMP_MIN_BYTES))
             .map(|(name, t)| {
-                let stalled = now - t.last_growth > STALL_MS;
+                let stalled = now.saturating_sub(t.last_growth) > STALL_MS;
                 let speed = if stalled { 0 } else { speed_of(&t.samples) };
                 (
                     t.first_seen,
@@ -437,6 +441,17 @@ mod tests {
             "setup.exe"
         );
         assert_eq!(display_name("big.iso.part", Kind::Part), "big.iso");
+    }
+
+    #[test]
+    fn clock_going_backwards_does_not_panic() {
+        let mut tr = Tracker::default();
+        let t0 = 1_000_000;
+        tick(&mut tr, t0, &[ent("a.iso.part", 10, t0, t0)], vec![]);
+        // Saat geri alındı (NTP / elle): çıkarma taşmaz.
+        let s = tick(&mut tr, t0 - 5000, &[ent("a.iso.part", 20, t0, t0)], vec![]);
+        assert_eq!(s.active.len(), 1);
+        assert!(!s.active[0].paused);
     }
 
     #[test]

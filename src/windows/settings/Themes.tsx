@@ -25,7 +25,7 @@ import styles from "./Themes.module.css";
 const NAME_MAX = 40;
 
 /** Kart önizlemesi: temanın dock zemini, köşesi ve vurgusu küçük bir çubukla. */
-function Mini({ data }: { data: ThemeData }) {
+export function Mini({ data }: { data: ThemeData }) {
   const c = { ...DEFAULT_COLORS, ...data.colors };
   const d = data.dock;
   const light = c.mode === "light";

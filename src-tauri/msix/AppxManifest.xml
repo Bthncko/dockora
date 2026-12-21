@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Dockora MSIX manifest şablonu. Yer tutucuları scripts/msix.mjs doldurur:
+    {{IDENTITY_NAME}}  Partner Center → Ürün kimliği → Package/Identity/Name
+    {{PUBLISHER}}      Partner Center → Package/Identity/Publisher (CN=...)
+    {{PUBLISHER_DISPLAY_NAME}}  Partner Center → Yayıncı görünen adı
+    {{VERSION}}        tauri.conf.json sürümü + ".0" (Store son basamağı 0 ister)
+  Gerekçeler: docs/store/MSIX.md
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
+  IgnorableNamespaces="uap uap3 uap5 rescap desktop6">
+
+  <Identity
+    Name="{{IDENTITY_NAME}}"
+    Publisher="{{PUBLISHER}}"
+    Version="{{VERSION}}"
+    ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>Dockora</DisplayName>
+    <PublisherDisplayName>{{PUBLISHER_DISPLAY_NAME}}</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <!-- Dock'un yazdığı kayıt defteri anahtarlarını ve dosyaları Windows kabuğu da
+         okur (bildirim ayarları, bildirim sesi, jump list): yazmalar paketin özel
+         kopyasına yönlendirilmesin. Gerekçe: docs/store/MSIX.md -->
+    <desktop6:RegistryWriteVirtualization>disabled</desktop6:RegistryWriteVirtualization>
+    <desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="tr-TR" />
+    <Resource Language="en-US" />
+  </Resources>
+
+  <Applications>
+    <Application Id="Dockora" Executable="akilli-dock.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="Dockora"
+        Description="Dockora"
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png" />
+      <Extensions>
+        <!-- Açılışta başlat: win/startup_task.rs aynı TaskId'yi kullanır. -->
+        <uap5:Extension Category="windows.startupTask" Executable="akilli-dock.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap5:StartupTask TaskId="DockoraStartup" Enabled="false" DisplayName="Dockora" />
+        </uap5:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+    <rescap:Capability Name="unvirtualizedResources" />
+    <Capability Name="internetClient" />
+    <uap3:Capability Name="userNotificationListener" />
+  </Capabilities>
+</Package>

@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { setDockVisible } from "../lib/dockVisible";
-import { commands, events, type Config } from "../lib/ipc";
+import { commands, events, report, type Config } from "../lib/ipc";
 import { useReducedMotion } from "../lib/motion";
 import { usePresence } from "../lib/presence";
 import { useService } from "../lib/useService";
@@ -105,10 +105,20 @@ const DOCUMENT_HOST = { current: document.documentElement };
 
 startConfigSync();
 
+/** İlk açılış rehberi için ayarlar penceresi bu oturumda yalnız bir kez istenir. */
+let onboardingAsked = false;
+
 export function DockWindow() {
   useExpandOnHover();
   useReportPointer();
   const config = useConfig();
+  // Config ilk geldiğinde rehber gerekiyorsa ayarlar penceresini aç (yalnız yeni kurulum).
+  const needsOnboarding = config ? !config.onboarded : undefined;
+  useEffect(() => {
+    if (needsOnboarding === undefined || onboardingAsked) return;
+    onboardingAsked = true;
+    if (needsOnboarding) commands.openSettings().catch(report("open_settings"));
+  }, [needsOnboarding]);
   const barRef = useRef<HTMLDivElement>(null);
   const layoutKey = config
     ? SECTIONS.map((s) => config.layout[s].map((r) => r.id).join(",")).join("|") +
@@ -146,7 +156,12 @@ export function DockWindow() {
   }, []);
 
   // Çubuk ekranda değilken sürekli güncellenen widget'lar durur (lib/dockVisible).
-  useEffect(() => setDockVisible(!fullscreen && !autoHidden), [fullscreen, autoHidden]);
+  useEffect(() => {
+    const visible = !fullscreen && !autoHidden;
+    setDockVisible(visible);
+    // Görünmezken sonsuz CSS animasyonları (kayan başlık, zıplayan ikon…) da durur (global.css).
+    document.documentElement.toggleAttribute("data-dock-hidden", !visible);
+  }, [fullscreen, autoHidden]);
 
   return (
     <div
@@ -190,39 +205,45 @@ function DockCss({ css }: { css: string }) {
   return clean ? <style>{clean}</style> : null;
 }
 
-function Section({
-  section,
-  ids,
-  widgets,
-}: {
-  section: DockSection;
-  ids: string[];
-  widgets: Config["widgets"];
-}) {
-  const [items, drop] = usePresence(ids);
-  return (
-    <div className={`${styles.section} ${styles[section]}`} data-section={section}>
-      {items.map(({ id, entering, leaving }) => {
-        const widget = registry[id];
-        const { Bar } = widget;
-        // Widget'ın kendi ayarları config.widgets[id]; yoksa varsayılanı.
-        const widgetConfig = widgets[id] ?? widget.defaultConfig;
-        return (
-          // Anahtar aynı kalır: çıkan widget yeniden takılmaz, son hâli kaybolur.
-          <WidgetSlot
-            key={id}
-            id={id}
-            entering={entering}
-            leaving={leaving}
-            onGone={() => drop(id)}
-          >
-            <Bar config={widgetConfig} />
-          </WidgetSlot>
-        );
-      })}
-    </div>
-  );
-}
+/** Tam ekran / otomatik gizlenme / duvar kâğıdı değişince araçlar yeniden çizilmesin:
+ *  `ids` her çizimde yeni dizi olur, içeriğine bakılır. */
+const Section = memo(
+  function Section({
+    section,
+    ids,
+    widgets,
+  }: {
+    section: DockSection;
+    ids: string[];
+    widgets: Config["widgets"];
+  }) {
+    const [items, drop] = usePresence(ids);
+    return (
+      <div className={`${styles.section} ${styles[section]}`} data-section={section}>
+        {items.map(({ id, entering, leaving }) => {
+          const widget = registry[id];
+          const { Bar } = widget;
+          // Widget'ın kendi ayarları config.widgets[id]; yoksa varsayılanı.
+          const widgetConfig = widgets[id] ?? widget.defaultConfig;
+          return (
+            // Anahtar aynı kalır: çıkan widget yeniden takılmaz, son hâli kaybolur.
+            <WidgetSlot
+              key={id}
+              id={id}
+              entering={entering}
+              leaving={leaving}
+              onGone={() => drop(id)}
+            >
+              <Bar config={widgetConfig} />
+            </WidgetSlot>
+          );
+        })}
+      </div>
+    );
+  },
+  (a, b) =>
+    a.section === b.section && a.widgets === b.widgets && a.ids.join("|") === b.ids.join("|"),
+);
 
 /** Widget eklenince / çıkarılınca (ayarlardan): genişlik + opaklık, 250 ms (7.7). */
 const SLOT_MS = 250;

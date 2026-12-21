@@ -100,3 +100,10 @@ button:focus-visible {
   transition-duration: 0ms !important;
   transition-delay: 0ms !important;
 }
+
+/* Dock tam ekranda / otomatik gizliyken ekranda değil: sürekli animasyonlar durur. */
+:root[data-dock-hidden] *,
+:root[data-dock-hidden] *::before,
+:root[data-dock-hidden] *::after {
+  animation-play-state: paused !important;
+}

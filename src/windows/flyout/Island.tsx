@@ -3,6 +3,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -21,6 +22,7 @@ import {
 } from "../../lib/ipc";
 import { t } from "../../lib/i18n";
 import { FlyoutCard } from "./FlyoutCard";
+import { DormantCtx } from "./env";
 import { useActivities } from "./activities";
 import { NoticeDrop } from "./activityNotify";
 import { useShelf } from "./activityShelf";
@@ -49,6 +51,8 @@ import { isLevelKind, motionVars, widthOf } from "./style";
 import styles from "./Flyout.module.css";
 
 export type Shown = { data: FlyoutShow; seq: number };
+
+const MEDIA_CARD: FlyoutShow = { kind: "media", trigger: "mediaKey" };
 
 /** Yalnız Claude etkinliği açıkken panelin genişliği (CSS px). */
 const PANEL_W = 340;
@@ -232,22 +236,25 @@ export function IslandWindow({
   const bottom = isl.position === "aboveDock";
   const hiddenIdle = isl.idle === "hidden";
   const attached = !bottom;
-  const ist = islandStyle(st);
+  const ist = useMemo(() => islandStyle(st), [st]);
   const [open, setOpen] = useState(false);
-  const mediaCard: FlyoutShow = { kind: "media", trigger: "mediaKey" };
-  // Canlı etkinlikler (kayıt: activities.tsx; her biri ayarlardan kapatılabilir).
-  const musicSection = (
-    <FlyoutCard
-      data={mediaCard}
-      f={f}
-      st={ist}
-      theme={theme}
-      frosted={null}
-      fill={fill}
-      seq={0}
-      onClose={onClose}
-      island
-    />
+  // Canlı etkinlikler (kayıt: activities.tsx; her biri ayarlardan kapatılabilir). Müzik kartı
+  // girdileri değişmedikçe aynı düğüm kalır (etkinlik listesi her çizimde yeniden kurulmasın).
+  const musicSection = useMemo(
+    () => (
+      <FlyoutCard
+        data={MEDIA_CARD}
+        f={f}
+        st={ist}
+        theme={theme}
+        frosted={null}
+        fill={fill}
+        seq={0}
+        onClose={onClose}
+        island
+      />
+    ),
+    [f, ist, theme, fill, onClose],
   );
   // "Görünmez" boştayken hap saklı: bırakma hedefi de olamaz.
   const shelf = useShelf(isl.liveShelf && !hiddenIdle);
@@ -320,6 +327,16 @@ export function IslandWindow({
   /** Rust'taki bölgenin kapladığı hap boyu (küçülürken büyük olanı korumak için). */
   const covered = useRef<Size>({ w: 0, h: 0 });
   const chain = useRef<Promise<unknown>>(Promise.resolve());
+  /** Rust'a en son gönderilen pencere boyu (aynısı yeniden gönderilmez: söz satırı her değişince IPC yok). */
+  const sentLayout = useRef("");
+  const sendLayout = useCallback(async (w: number, h: number, z: number) => {
+    const key = `${w}x${h}@${z}`;
+    if (sentLayout.current === key) return;
+    await commands.flyoutIslandLayout(w, h, z);
+    sentLayout.current = key;
+  }, []);
+  // Boşta boy ref'te: açıkken söz satırı boyu değiştirince genişle / küçül etkisi yeniden kurulmaz.
+  const idleRef = useRef<Size>({ w: 0, h: 0 });
   // IPC çağrıları sırayla: bölge açma → CSS genişleme sırası bozulmasın.
   const queue = useCallback((fn: () => Promise<void>) => {
     chain.current = chain.current.then(fn).catch(report("flyout_island"));
@@ -332,6 +349,9 @@ export function IslandWindow({
   // Pencere yeri / boyu ve boşta evre (ilk açılış, zoom / konum / boşta boy değişimi).
   const { w: idleW, h: idleH } = idle;
   useEffect(() => {
+    idleRef.current = { w: idleW, h: idleH };
+  }, [idleW, idleH]);
+  useEffect(() => {
     queue(async () => {
       // Uzun söz satırı gibi geniş bir boşta hap pencereye sığsın: pencere yalnız büyür.
       const grown = growCard(cardRef.current, { w: idleW, h: idleH });
@@ -340,12 +360,12 @@ export function IslandWindow({
         setCard(grown);
       }
       const fs = frameSize(cardRef.current, bottom);
-      await commands.flyoutIslandLayout(fs.w, fs.h, zoom);
+      await sendLayout(fs.w, fs.h, zoom);
       if (phase.current === "idle") {
         await commands.flyoutIslandPhase(hiddenIdle ? "hidden" : "idle", idleW, idleH, zoom);
       }
     });
-  }, [queue, zoom, bottom, hiddenIdle, idleW, idleH]);
+  }, [queue, sendLayout, zoom, bottom, hiddenIdle, idleW, idleH]);
 
   // Genişle / küçül. Genişlemeden ÖNCE bölge açılır; küçülme bitince daraltılır.
   const { w: tw, h: th } = target;
@@ -361,7 +381,7 @@ export function IslandWindow({
           cardRef.current = grown;
           setCard(grown);
           const fs = frameSize(grown, bottom);
-          await commands.flyoutIslandLayout(fs.w, fs.h, zoom);
+          await sendLayout(fs.w, fs.h, zoom);
         }
         await commands.flyoutIslandPhase("expanded", need.w, need.h, zoom);
         covered.current = need;
@@ -387,13 +407,14 @@ export function IslandWindow({
       () =>
         queue(async () => {
           covered.current = { w: 0, h: 0 };
-          await commands.flyoutIslandPhase(hiddenIdle ? "hidden" : "idle", idleW, idleH, zoom);
+          const { w, h } = idleRef.current;
+          await commands.flyoutIslandPhase(hiddenIdle ? "hidden" : "idle", w, h, zoom);
           phase.current = stepIsland(phase.current, "settled");
         }),
       settleMs,
     );
     return () => window.clearTimeout(id);
-  }, [want, tw, th, zoom, bottom, enterMs, hiddenIdle, idleW, idleH, queue]);
+  }, [want, tw, th, zoom, bottom, enterMs, hiddenIdle, queue, sendLayout]);
 
   // Oyun modu: tam ekranda gizli ada, damla için görünür (Rust); damla bitince yeniden gizlenir.
   const peekWant = dropOn && !!drop?.game;
@@ -412,6 +433,8 @@ export function IslandWindow({
     return () => window.clearTimeout(id);
   }, [peekWant, enterMs, queue]);
 
+  // Hap kapalı ve içerik beklemedeyse (saydam panel) sayaçlar / yoklamalar durur.
+  const dormant = !open && !want;
   const data = content?.data;
   const panel = mode === "panel";
   const isDrop = mode === "drop";
@@ -422,7 +445,7 @@ export function IslandWindow({
       : DROP_W
     : panel
       ? hasMusic
-        ? Math.max(PANEL_W, widthOf(mediaCard, f, "apple") ?? PANEL_W)
+        ? Math.max(PANEL_W, widthOf(MEDIA_CARD, f, "apple") ?? PANEL_W)
         : PANEL_W
       : data
         ? widthOf(data, f, isLevelKind(data.kind) ? preset : "apple")
@@ -453,12 +476,14 @@ export function IslandWindow({
           isDrop ? (
             lastDrop && <NoticeDrop drop={lastDrop} expanded={over} onDone={dismissDrop} />
           ) : panel ? (
-            <div className={styles.islandPanel}>
-              {list.map((a) => (
-                <Fragment key={a.id}>{a.expanded}</Fragment>
-              ))}
-              {starters}
-            </div>
+            <DormantCtx.Provider value={dormant}>
+              <div className={styles.islandPanel}>
+                {list.map((a) => (
+                  <Fragment key={a.id}>{a.expanded}</Fragment>
+                ))}
+                {starters}
+              </div>
+            </DormantCtx.Provider>
           ) : (
             content && (
               <FlyoutCard

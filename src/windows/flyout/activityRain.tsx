@@ -1,5 +1,5 @@
 import { dtf, t } from "../../lib/i18n";
-import { useNow } from "../../widgets/timer/clock";
+import { useTick } from "./env";
 import { act, COLOR } from "./activityUtil";
 import { minutesLabel, type Intensity, type RainEvent } from "./rainLogic";
 import styles from "./Flyout.module.css";
@@ -41,7 +41,7 @@ export function RainLeft() {
 
 /** Kompakt sağ: "15 dk sonra yağmur". */
 export function RainRight({ ev }: { ev: RainEvent }) {
-  const now = useNow(true);
+  const now = useTick(true, 1000);
   return (
     <span className={styles.rainText} data-compact>
       {rainText(ev.start, now)}
@@ -51,7 +51,7 @@ export function RainRight({ ev }: { ev: RainEvent }) {
 
 /** Geniş görünümde: başlangıç saati, şiddet ve 2 saatlik yağış çubukları. */
 export function RainSection({ ev }: { ev: RainEvent }) {
-  const now = useNow(true);
+  const now = useTick(true, 1000);
   const time = dtf({ hour: "2-digit", minute: "2-digit" }).format(ev.start);
   const top = Math.max(ev.peakMm, ...ev.strip, 0.5);
   const sub = [

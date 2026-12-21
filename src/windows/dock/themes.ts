@@ -68,7 +68,7 @@ export const BUILTIN_THEMES: ThemePack[] = [
   },
   {
     id: "macos",
-    name: "macOS",
+    name: "Klasik Dock",
     builtin: true,
     data: {
       colors: { accent: "#0a84ff", opacity: 0.7, radius: 18 },

@@ -12,6 +12,7 @@ use std::sync::mpsc;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Manager, RunEvent, Wry};
+#[cfg(not(feature = "store"))]
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 
 use config::ConfigStore;
@@ -233,10 +234,17 @@ pub fn run() {
             id => apps::handle_menu_event(app, id),
         })
         .setup(|app| {
-            app.handle()
-                .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))?;
-            app.handle()
-                .plugin(tauri_plugin_updater::Builder::new().build())?;
+            // Store (MSIX) sürümünde ikisi de yok: açılışta başlatma `StartupTask` ile
+            // (win/startup_task.rs), güncellemeyi Store yapar.
+            #[cfg(not(feature = "store"))]
+            {
+                app.handle().plugin(tauri_plugin_autostart::init(
+                    MacosLauncher::LaunchAgent,
+                    None,
+                ))?;
+                app.handle()
+                    .plugin(tauri_plugin_updater::Builder::new().build())?;
+            }
 
             let config_dir = app.path().app_config_dir()?;
             services::flylog::init(config_dir.clone());
@@ -433,8 +441,15 @@ pub(crate) fn apply_hide_taskbar(app: &AppHandle, hide: bool) {
 /// `tauri build` ile üretilen sürüm kaydedilsin.
 pub(crate) const AUTOSTART_AVAILABLE: bool = !cfg!(debug_assertions);
 
+#[cfg(not(feature = "store"))]
 pub(crate) fn autostart_enabled(app: &AppHandle) -> bool {
     app.autolaunch().is_enabled().unwrap_or(false)
+}
+
+/// Store sürümü: paketli uygulamada `HKCU\...\Run` çalışmaz; `StartupTask` kullanılır.
+#[cfg(feature = "store")]
+pub(crate) fn autostart_enabled(_app: &AppHandle) -> bool {
+    win::startup_task::enabled()
 }
 
 fn toggle_autostart(app: &AppHandle) {
@@ -448,12 +463,17 @@ pub(crate) fn set_autostart(app: &AppHandle, enable: bool) -> Result<(), String>
     if !AUTOSTART_AVAILABLE {
         return Err("açılışta başlatma yalnızca kurulu sürümde".into());
     }
-    let autolaunch = app.autolaunch();
-    let result = if enable {
-        autolaunch.enable()
-    } else {
-        autolaunch.disable()
+    #[cfg(not(feature = "store"))]
+    let result = {
+        let autolaunch = app.autolaunch();
+        if enable {
+            autolaunch.enable()
+        } else {
+            autolaunch.disable()
+        }
     };
+    #[cfg(feature = "store")]
+    let result = win::startup_task::set(enable);
     if let Some(tray) = app.try_state::<TrayMenu>() {
         let _ = tray.autostart.set_checked(autostart_enabled(app));
     }

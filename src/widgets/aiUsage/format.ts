@@ -91,7 +91,7 @@ export const NBSP = String.fromCharCode(0xa0);
 
 /** 1234567 → "1,2 M". */
 export function tokens(n: number) {
-  const en = currentLang() === "en";
+  const en = currentLang() !== "tr";
   const one = nf({ maximumFractionDigits: 1 });
   if (n >= 1e9) return `${one.format(n / 1e9)}${NBSP}${en ? "B" : "Mr"}`;
   if (n >= 1e6) return `${one.format(n / 1e6)}${NBSP}M`;

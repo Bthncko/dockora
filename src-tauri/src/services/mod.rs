@@ -32,6 +32,7 @@ pub mod radios;
 pub mod recycle;
 pub mod shelf;
 pub mod runner;
+pub mod sensor_activity;
 pub mod spotify;
 pub mod stopwatch;
 pub mod sys_events;

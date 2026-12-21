@@ -1,0 +1,56 @@
+//! Rusça çevirileri: Türkçe kaynak metin → Rusça. Eksik metin önce İngilizceye, o da
+//! yoksa Türkçeye düşer (`../i18n.rs`).
+
+/// Türkçe kaynak metin → çeviri. Sıra önemsiz; yeni satırlar sona eklenir.
+const TABLE: &[(&str, &str)] = &[
+    ("Bildirimler böyle görünür", "Так выглядят уведомления"),
+    ("Uygulamaların bildirimleri bu kartlarla gelir. Tıklayınca uygulama açılır.", "Уведомления приложений приходят в виде таких карточек. Нажмите, чтобы открыть приложение."),
+    ("Ayarlar…", "Параметры…"),
+    ("Windows görev çubuğunu gizle", "Скрыть панель задач Windows"),
+    ("Çıkış", "Выход"),
+    ("Dock'tan kaldır", "Убрать из дока"),
+    ("Dock'a sabitle", "Закрепить в доке"),
+    ("Pencereyi kapat", "Закрыть окно"),
+    ("Tüm pencereleri kapat ({n})", "Закрыть все окна ({n})"),
+    ("Ses aygıtı", "Аудиоустройство"),
+    ("Sistem sesleri", "Системные звуки"),
+    ("Sık kullanılanlar", "Часто используемые"),
+    ("Son kullanılanlar", "Недавние"),
+    ("Görevler", "Задачи"),
+    ("{app} Spotify'a bağlandı. Bu sekmeyi kapatabilirsin.", "{app} подключено к Spotify. Эту вкладку можно закрыть."),
+    ("Spotify bağlantısı tamamlanmadı. {app} ayarlarından yeniden deneyebilirsin.", "Подключение к Spotify не завершено. Повторите попытку в параметрах {app}."),
+    ("Zamanlayıcı", "Таймер"),
+    ("Süre doldu", "Время вышло"),
+    ("{len} tamamlandı.", "{len}: завершено."),
+    ("Odak bitti. {len} mola başladı.", "Фокус закончился. Начался перерыв {len}."),
+    ("Mola bitti. {round}. tur, {len} odak başladı.", "Перерыв закончился. Раунд {round}, начался фокус {len}."),
+    ("Mola zamanı", "Время перерыва"),
+    ("Odak zamanı", "Время фокуса"),
+    ("{s} sn", "{s} с"),
+    ("{m} dakika", "{m} мин"),
+    ("{m} dk {s} sn", "{m} мин {s} с"),
+    ("Ayarlar", "Параметры"),
+    ("Mikrofon açık", "Микрофон включён"),
+    ("Mikrofon kapalı", "Микрофон отключён"),
+    ("Kamera kullanımda", "Камера используется"),
+    ("Kamera kapandı", "Камера выключена"),
+    ("Şarj takıldı", "Зарядка подключена"),
+    ("Şarj çıkarıldı", "Зарядка отключена"),
+    ("Bluetooth bağlandı", "Bluetooth подключён"),
+    ("Bluetooth ayrıldı", "Bluetooth отключён"),
+    ("İnternet geri geldi", "Интернет восстановлен"),
+    ("İnternet koptu", "Интернет отключён"),
+    ("Giriş dili değişti", "Язык ввода изменён"),
+    ("Ekran görüntüsü kaydedildi", "Снимок экрана сохранён"),
+    ("Depolama aygıtı takıldı", "Накопитель подключён"),
+    ("Depolama aygıtı çıkarıldı", "Накопитель извлечён"),
+    ("Sistem olayı", "Системное событие"),
+    ("Pil çok az kaldı", "Критически низкий заряд"),
+    ("Pil azaldı", "Низкий заряд"),
+    ("Açılışta başlat", "Запускать при входе"),
+    ("Açılışta başlat (yalnızca kurulu sürüm)", "Запускать при входе (только установленная версия)"),
+];
+
+pub fn lookup(tr: &str) -> Option<&'static str> {
+    TABLE.iter().find(|(key, _)| *key == tr).map(|(_, v)| *v)
+}

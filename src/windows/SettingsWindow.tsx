@@ -10,6 +10,7 @@ import { Calendar } from "./settings/Calendar";
 import { Flyouts } from "./settings/Flyouts";
 import { General } from "./settings/General";
 import { Music } from "./settings/Music";
+import { Onboarding } from "./settings/Onboarding";
 import { Themes } from "./settings/Themes";
 import { Weather } from "./settings/Weather";
 import { Widgets } from "./settings/Widgets";
@@ -125,6 +126,8 @@ export function SettingsWindow() {
         ))}
       </nav>
       <main className={styles.main}>{config ? <Page config={config} /> : null}</main>
+      {/* İlk açılışta (ya da "Rehberi yeniden aç" ile) tam alan rehber; atlanabilir. */}
+      {config && !config.onboarded ? <Onboarding config={config} /> : null}
     </div>
   );
 }
