@@ -181,6 +181,40 @@ pub fn quns_flags() -> (bool, bool) {
     }
 }
 
+/// Windows "Rahatsız etmeyin" açık mı. `SHQueryUserNotificationState` bunu
+/// göstermiyor (Windows 11'de açıkken de `QUNS_ACCEPTS_NOTIFICATIONS` döner);
+/// durum WNF `WNF_SHEL_QUIETHOURS_ACTIVE_PROFILE_CHANGED` içinde: 0 kapalı,
+/// 1 yalnız öncelikli, 2 yalnız alarmlar. Okunamazsa kapalı sayılır.
+pub fn do_not_disturb() -> bool {
+    #[link(name = "ntdll")]
+    unsafe extern "system" {
+        fn NtQueryWnfStateData(
+            state_name: *const u64,
+            type_id: *const core::ffi::c_void,
+            explicit_scope: *const core::ffi::c_void,
+            change_stamp: *mut u32,
+            buffer: *mut core::ffi::c_void,
+            buffer_size: *mut u32,
+        ) -> i32;
+    }
+    const WNF_SHEL_QUIETHOURS_ACTIVE_PROFILE_CHANGED: u64 = 0x0D83_063E_A3BF_1C75;
+    let name = WNF_SHEL_QUIETHOURS_ACTIVE_PROFILE_CHANGED;
+    let mut stamp = 0u32;
+    let mut profile = 0u32;
+    let mut size = std::mem::size_of::<u32>() as u32;
+    let status = unsafe {
+        NtQueryWnfStateData(
+            &name,
+            std::ptr::null(),
+            std::ptr::null(),
+            &mut stamp,
+            (&mut profile as *mut u32).cast(),
+            &mut size,
+        )
+    };
+    status >= 0 && size == 4 && profile != 0
+}
+
 /// Öndeki pencerenin exe adı (küçük harf).
 pub fn foreground_exe() -> Option<String> {
     knockout::foreground().map(|(_, exe)| exe)

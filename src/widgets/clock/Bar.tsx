@@ -36,26 +36,33 @@ function dateText(d: Date, format: ClockConfig["dateFormat"]) {
   return shortDate(d);
 }
 
-/** Bir sonraki dakika (ya da saniye) başına kalan süre: gereğinden sık çizilmez. */
-function msToNext(now: Date, seconds: boolean) {
-  const ms = now.getMilliseconds();
-  return (seconds ? 1000 - ms : 60_000 - (now.getSeconds() * 1000 + ms)) + 20;
+/**
+ * `step` ms'lik dilimin (saniye ya da dakika) başında güncellenen şimdiki zaman.
+ * Dock görünmezken (tam ekran) durur; görününce beklemeden güncellenir.
+ */
+function useNow(step: number) {
+  const [now, setNow] = useState(() => new Date());
+  const visible = useDockVisible();
+  useEffect(() => {
+    if (!visible) return;
+    const at = Date.now();
+    const late = Math.floor(at / step) !== Math.floor(now.getTime() / step);
+    const id = window.setTimeout(() => setNow(new Date()), late ? 0 : step - (at % step) + 20);
+    return () => window.clearTimeout(id);
+  }, [now, step, visible]);
+  return now;
+}
+
+/** Ayrı bileşen: saniye başı yalnızca bu yazı çizilir, saatin geri kalanı dakikada bir. */
+function Seconds() {
+  return (
+    <span className={styles.seconds}>{String(useNow(1000).getSeconds()).padStart(2, "0")}</span>
+  );
 }
 
 export function ClockBar({ config }: { config: ClockConfig }) {
-  const seconds = config.showSeconds;
   const showDate = config.showDate ?? true;
-  const [now, setNow] = useState(() => new Date());
-  // Dock görünmezken (tam ekran) saat durur; görününce hemen güncellenir.
-  const visible = useDockVisible();
-
-  useEffect(() => {
-    if (!visible) return;
-    // Görünmezken geçen süre: beklemeden şimdiki saate atla.
-    const late = Date.now() - now.getTime() > (seconds ? 1000 : 60_000);
-    const id = window.setTimeout(() => setNow(new Date()), late ? 0 : msToNext(now, seconds));
-    return () => window.clearTimeout(id);
-  }, [now, seconds, visible]);
+  const now = useNow(60_000);
 
   const full = fullFmt().format(now);
 
@@ -76,9 +83,7 @@ export function ClockBar({ config }: { config: ClockConfig }) {
     >
       <span className={styles.top}>
         <span className={styles.time}>{timeFmt(config.hourCycle).format(now)}</span>
-        {seconds && (
-          <span className={styles.seconds}>{String(now.getSeconds()).padStart(2, "0")}</span>
-        )}
+        {config.showSeconds && <Seconds />}
       </span>
       {showDate && <span className={styles.date}>{dateText(now, config.dateFormat)}</span>}
     </Tile>

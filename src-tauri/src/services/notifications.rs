@@ -393,7 +393,11 @@ fn suppress_all() {
 /// Uygulamanın kutucuğunu kapat. Kullanıcı zaten kapattıysa dokunma (geri
 /// yüklerken açmayalım). `true`: artık kartı biz gösteriyoruz.
 fn suppress(aumid: &str) -> bool {
-    if excluded(aumid) || !ENABLED.load(Ordering::Relaxed) || !WORKING.load(Ordering::Relaxed) {
+    if excluded(aumid)
+        || calling(aumid)
+        || !ENABLED.load(Ordering::Relaxed)
+        || !WORKING.load(Ordering::Relaxed)
+    {
         return false;
     }
     let lower = aumid.to_lowercase();
@@ -422,31 +426,68 @@ fn restore_all() {
     restore_sounds();
     with(|s| {
         // Geri yüklenemeyen (ör. erişim hatası) kayıtta kalır, sonra yeniden denenir.
-        s.saved.retain(|aumid, before| {
-            let key = CURRENT_USER
-                .options()
-                .read()
-                .write()
-                .open(format!("{SETTINGS_KEY}\\{aumid}"));
-            let Ok(key) = key else {
-                // Anahtar yok (uygulama kaldırılmış): geri yüklenecek bir şey yok.
-                return false;
-            };
-            let result = match before {
-                Some(v) => key.set_u32(SHOW_BANNER, *v),
-                None => key.remove_value(SHOW_BANNER),
-            };
-            if let Err(e) = &result {
-                eprintln!("[notify] kutucuk ayarı geri yüklenemedi: {}", e.message());
-            }
-            result.is_err()
-        });
+        s.saved
+            .retain(|aumid, before| restore_banner(aumid, *before));
         if s.saved.is_empty() {
             let _ = std::fs::remove_file(&s.saved_path);
         } else {
             persist(s);
         }
     });
+}
+
+/// Kutucuk ayarını eski hâline getir. `true`: geri yüklenemedi (kayıtta kalsın).
+fn restore_banner(aumid: &str, before: Option<u32>) -> bool {
+    let key = CURRENT_USER
+        .options()
+        .read()
+        .write()
+        .open(format!("{SETTINGS_KEY}\\{aumid}"));
+    let Ok(key) = key else {
+        // Anahtar yok (uygulama kaldırılmış): geri yüklenecek bir şey yok.
+        return false;
+    };
+    let result = match before {
+        Some(v) => key.set_u32(SHOW_BANNER, v),
+        None => key.remove_value(SHOW_BANNER),
+    };
+    if let Err(e) = &result {
+        eprintln!("[notify] kutucuk ayarı geri yüklenemedi: {}", e.message());
+    }
+    result.is_err()
+}
+
+/// Arama uygulaması (ör. Bağlantılı Telefon'un `YourPhoneCalling`): gelen aramanın
+/// kutucuğu Windows'ta kalır, Yanıtla / Reddet düğmeleri orada.
+fn calling(aumid: &str) -> bool {
+    aumid.to_lowercase().contains("calling")
+}
+
+/// Kutucuğunu kapattığımız uygulamayı Windows'a geri bırak (kart artık bizden değil).
+fn release(aumid: &str) {
+    let lower = aumid.to_lowercase();
+    with(|s| {
+        let Some(before) = s.saved.get(&lower).copied() else {
+            return;
+        };
+        if !restore_banner(&lower, before) {
+            s.saved.remove(&lower);
+            if s.saved.is_empty() {
+                let _ = std::fs::remove_file(&s.saved_path);
+            } else {
+                persist(s);
+            }
+        }
+    });
+}
+
+/// Önceki sürümlerin kapattığı arama kutucuklarını geri aç.
+fn release_calling() {
+    let names: Vec<String> =
+        with(|s| s.saved.keys().filter(|a| calling(a)).cloned().collect()).unwrap_or_default();
+    for name in names {
+        release(&name);
+    }
 }
 
 fn persist(s: &State) {
@@ -603,6 +644,7 @@ fn sound_allowed() -> bool {
     setting("NOC_GLOBAL_SETTING_ALLOW_NOTIFICATION_SOUND")
         && setting("NOC_GLOBAL_SETTING_TOASTS_ENABLED")
         && !quiet
+        && !crate::win::flyout::do_not_disturb()
 }
 
 // --- okuma -----------------------------------------------------------------------------
@@ -642,6 +684,7 @@ fn run(app: AppHandle) {
     let _ = LISTENER.set(listener.clone());
 
     WORKING.store(true, Ordering::Relaxed);
+    release_calling();
     if ENABLED.load(Ordering::Relaxed) {
         suppress_all();
     }
@@ -680,11 +723,17 @@ fn run(app: AppHandle) {
             continue;
         };
         let mut now = HashSet::with_capacity(list.len());
+        // Rahatsız etmeyin açıkken kart / ada yok: bildirim merkezde kalır, kapanınca da
+        // sonradan çıkmaz (Windows gibi).
+        let mut quiet = None;
         for n in &list {
             let Ok(id) = n.Id() else { continue };
             now.insert(id);
             // Özel tam ekran oyunda kart oyunu küçültür: bildirim merkezde kalır.
             if primed && !seen.contains(&id) {
+                if *quiet.get_or_insert_with(crate::win::flyout::do_not_disturb) {
+                    continue;
+                }
                 if let Some(notice) = notice(n, id) {
                     deliver(&app, notice);
                 }
@@ -794,6 +843,11 @@ fn notice(n: &UserNotification, id: u32) -> Option<Notice> {
         return None;
     }
     let ours = with(|s| s.saved.contains_key(&aumid.to_lowercase())).unwrap_or(false);
+    if ours && rings(&aumid) {
+        // Gelen arama / alarm: Windows'un düğmeli kutucuğu gerekir; bu uygulama artık Windows'ta.
+        release(&aumid);
+        return None;
+    }
     if !ours {
         // İlk kez görülen uygulama: bunu Windows gösterdi, sonrakiler bizim.
         suppress(&aumid);

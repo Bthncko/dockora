@@ -1,6 +1,7 @@
 pub mod appbar;
 pub mod autohide;
 pub mod broadcast;
+pub mod dir_watch;
 pub mod flyout;
 pub mod island;
 pub mod focus;
@@ -13,6 +14,7 @@ pub mod preview;
 pub mod settings;
 #[cfg(feature = "store")]
 pub mod startup_task;
+pub mod webview_memory;
 pub mod window_fx;
 pub mod taskbar;
 pub mod tray;

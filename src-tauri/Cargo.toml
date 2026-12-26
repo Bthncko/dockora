@@ -42,6 +42,8 @@ windows-future = "0.3"
 windows-core = "0.62"
 # Bildirim ayarları (Windows kutucuklarını kapat / geri aç).
 windows-registry = "0.6"
+# Gizli pencerelerin bellek hedefi (win/webview_memory.rs); Tauri'nin kullandığı sürüm.
+webview2-com = "0.39"
 
 # Uygulama yalnızca Windows için. Tauri ile aynı sürüm (0.62) — HWND tipleri birebir uyuşsun.
 windows = { version = "0.62", features = [

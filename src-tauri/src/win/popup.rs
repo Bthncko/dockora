@@ -137,6 +137,7 @@ pub fn toggle(app: &AppHandle, widget_id: String, anchor: Anchor) -> AppResult<(
         s.anchor = Some(anchor);
         s.seq
     };
+    super::webview_memory::set_low(&window(app)?, false);
     app.emit_to(LABEL, OPEN_EVENT, OpenPayload { widget_id, seq })?;
     Ok(())
 }
@@ -218,8 +219,10 @@ pub fn hide(app: &AppHandle, seq: Option<u64>) -> AppResult<()> {
         }
         s.current = None;
     }
-    window(app)?.hide()?;
+    let popup = window(app)?;
+    popup.hide()?;
     app.emit_to(LABEL, CLOSED_EVENT, ())?;
+    super::webview_memory::set_low(&popup, true);
     super::autohide::poke();
     Ok(())
 }

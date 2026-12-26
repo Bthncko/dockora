@@ -24,10 +24,12 @@ use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 use serde_json::Value;
+
+use crate::win::dir_watch::DirWatch;
 
 use super::{http, runner};
 
@@ -155,6 +157,8 @@ pub fn spawn(app: &tauri::AppHandle) {
 pub const CLAUDE_LIVE_CHANGED: &str = "claude-live://changed";
 /// Kayıt klasörüne bu sıklıkla bakılır (yalnızca dosya zaman damgaları; içerik okunmaz).
 const LIVE_POLL: Duration = Duration::from_secs(2);
+/// Klasörde değişiklik bildirilmese de bu sıklıkla tam tarama yapılır (kaçan olaya karşı).
+const LIVE_RESCAN: Duration = Duration::from_secs(30);
 /// Bir kayıt dosyası bu süre içinde yazıldıysa Claude Code çalışıyor sayılır.
 const LIVE_WINDOW_MS: i64 = 8_000;
 /// Proje adı için dosyanın yalnızca son bu kadar baytına bakılır.
@@ -183,11 +187,12 @@ pub fn spawn_live(app: &tauri::AppHandle) {
         |_| {
             // (dosya, proje adı): proje yalnızca etkin dosya değişince yeniden okunur.
             let mut cached: Option<(PathBuf, Option<String>)> = None;
+            let mut newest = NewestLog::default();
             move |_cmd: Option<Refresh>| {
                 let Some(root) = claude_dir().map(|d| d.join("projects")) else {
                     return ClaudeLive::default();
                 };
-                let Some((path, at)) = newest_log(&root) else {
+                let Some((path, at)) = newest.get(&root) else {
                     return ClaudeLive::default();
                 };
                 if now_ms() - at > LIVE_WINDOW_MS {
@@ -205,6 +210,46 @@ pub fn spawn_live(app: &tauri::AppHandle) {
     );
 }
 
+/// En son yazılan kaydı, yüzlerce dosyaya her seferinde bakmadan bulur: etkin
+/// kayıt sürüyorsa yalnızca ona bakılır, yoksa ancak klasör değişince taranır.
+#[derive(Default)]
+struct NewestLog {
+    watch: Option<DirWatch>,
+    last: Option<(PathBuf, i64)>,
+    scanned: Option<Instant>,
+}
+
+impl NewestLog {
+    fn get(&mut self, root: &Path) -> Option<(PathBuf, i64)> {
+        if let Some((path, at)) = &mut self.last
+            && let Some(t) = modified(path)
+        {
+            *at = t;
+            if now_ms() - t <= LIVE_WINDOW_MS {
+                return self.last.clone();
+            }
+        }
+        // İzleme taramadan önce kurulur / sıfırlanır: arada yazılan kaçmasın.
+        let changed = match &self.watch {
+            Some(w) => w.changed(),
+            None => None,
+        };
+        if changed.is_none() {
+            self.watch = DirWatch::new(root);
+        }
+        let due = self.scanned.is_none_or(|t| t.elapsed() >= LIVE_RESCAN);
+        if due || changed != Some(false) {
+            self.last = newest_log(root);
+            self.scanned = Some(Instant::now());
+        }
+        self.last.clone()
+    }
+}
+
+fn modified(path: &Path) -> Option<i64> {
+    Some(to_ms(fs::metadata(path).ok()?.modified().ok()?))
+}
+
 /// En son yazılan kayıt dosyası ve zamanı (epoch ms).
 fn newest_log(root: &Path) -> Option<(PathBuf, i64)> {
     let mut files = Vec::new();
@@ -212,8 +257,8 @@ fn newest_log(root: &Path) -> Option<(PathBuf, i64)> {
     files
         .into_iter()
         .filter_map(|p| {
-            let t = fs::metadata(&p).ok()?.modified().ok()?;
-            Some((p, to_ms(t)))
+            let t = modified(&p)?;
+            Some((p, t))
         })
         .max_by_key(|(_, t)| *t)
 }

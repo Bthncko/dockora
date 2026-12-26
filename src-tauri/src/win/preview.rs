@@ -337,6 +337,7 @@ pub fn layout(
         }
     }
     if newly_shown {
+        super::webview_memory::set_low(&window, false);
         let _ = app.emit(STATE_EVENT, app_id);
     }
     Ok(())
@@ -368,6 +369,7 @@ pub fn hide(app: &AppHandle) {
             unsafe {
                 let _ = ShowWindow(hwnd, SW_HIDE);
             }
+            super::webview_memory::set_low(&w, true);
         }
         let _ = app.emit_to(LABEL, CLOSED_EVENT, ());
         let _ = app.emit(STATE_EVENT, None::<String>);

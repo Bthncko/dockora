@@ -1,10 +1,11 @@
 import { useEffect, useRef } from "react";
 import { useDockVisible } from "../../lib/dockVisible";
+import { useReducedMotion } from "../../lib/motion";
+import { WALK_FRAME_MS, WALK_MS, walkPose } from "./walk";
 import styles from "./Crab.module.css";
 
 /** Boştaki hareketler: [öznitelik, ilk gecikme ms, aralık ms, süre ms] (eski döngü evreleri). */
 const BURSTS: [string, number, number, number][] = [
-  ["data-shuffle", 6820, 11_000, 3300],
   ["data-blink", 4600, 5000, 400],
   ["data-snap", 1400, 7000, 560],
 ];
@@ -40,14 +41,56 @@ function useIdleBursts(ref: React.RefObject<SVGSVGElement | null>, active: boole
   }, [ref, active]);
 }
 
+const WALK_FIRST_MS = 6820;
+const WALK_EVERY_MS = 11_000;
+
+/** Boştaki yürüyüş (walk.ts): kısa, tek seferlik, saniyede ~14 kare. */
+function useWalk(
+  ref: React.RefObject<SVGSVGElement | null>,
+  legsRef: React.RefObject<SVGGElement | null>,
+  active: boolean,
+) {
+  useEffect(() => {
+    const el = ref.current;
+    const legs = legsRef.current;
+    if (!el || !legs || !active) return;
+    let frame: number | undefined;
+    let next: number | undefined;
+    const rest = () => {
+      window.clearInterval(frame);
+      el.style.transform = "";
+      legs.style.transform = "";
+    };
+    const walk = () => {
+      next = window.setTimeout(walk, WALK_EVERY_MS);
+      const start = performance.now();
+      frame = window.setInterval(() => {
+        const t = (performance.now() - start) / WALK_MS;
+        if (t >= 1) return rest();
+        const pose = walkPose(t);
+        el.style.transform = pose.body;
+        legs.style.transform = pose.legs;
+      }, WALK_FRAME_MS);
+    };
+    next = window.setTimeout(walk, WALK_FIRST_MS);
+    return () => {
+      window.clearTimeout(next);
+      rest();
+    };
+  }, [ref, legsRef, active]);
+}
+
 /**
  * Claude Code maskotu (piksel yengeç). 15x10'luk ızgara, <rect>'lerle; sakin
  * boşta animasyonları Crab.module.css'te; `working`: çalışırken tıkır tıkır (ada) (hareket azaltma global.css'ten gelir).
  */
 export function Crab({ className, working }: { className?: string; working?: boolean }) {
   const ref = useRef<SVGSVGElement>(null);
+  const legsRef = useRef<SVGGElement>(null);
   const visible = useDockVisible();
+  const reduced = useReducedMotion();
   useIdleBursts(ref, visible && !working);
+  useWalk(ref, legsRef, visible && !working && !reduced);
   return (
     <svg
       ref={ref}
@@ -60,7 +103,7 @@ export function Crab({ className, working }: { className?: string; working?: boo
       aria-hidden="true"
       focusable="false"
     >
-      <g className={styles.legs} fill="#D97757">
+      <g ref={legsRef} className={styles.legs} fill="#D97757">
         <rect x="3" y="7" width="1" height="2" />
         <rect x="5" y="7" width="1" height="2" />
         <rect x="9" y="7" width="1" height="2" />

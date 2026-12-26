@@ -1,5 +1,5 @@
 /* Yalnız transform. Boştaki hareketler sonsuz döngü DEĞİL: Crab.tsx belirli aralıklarla
-   kısa, tek seferlik "patlamalar" başlatır (data-shuffle / data-blink / data-snap). Sonsuz
+   kısa, tek seferlik "patlamalar" başlatır (data-blink / data-snap; yürüyüş: walk.ts). Sonsuz
    animasyon, SVG alt öğelerinde (compositor'a çıkmaz) saydam pencerede her karede ana
    iş parçacığını çizdiriyordu (boşta dock ~%20 CPU). Hareket azaltılınca global.css
    animasyonları 1 ms'ye indirir. */
@@ -32,15 +32,6 @@
   transform-origin: center top;
 }
 
-/* Eski 11 sn'lik döngünün %62-%92 aralığı (3,3 sn). */
-.crab[data-shuffle] {
-  animation: shuffle 3.3s ease-in-out 1;
-}
-
-.crab[data-shuffle] .legs {
-  animation: scuttle 3.3s steps(1, end) 1;
-}
-
 /* Eski 5 sn'lik döngünün %92-%100 aralığı (0,4 sn). */
 .crab[data-blink] .eyes {
   animation: blink 0.4s 1;
@@ -49,25 +40,6 @@
 /* Eski 7 sn'lik döngünün %20-%28 aralığı (0,56 sn). */
 .crab[data-snap] .pincer {
   animation: snap 0.56s 1;
-}
-
-@keyframes shuffle {
-  0%,
-  100% {
-    transform: translate(0, 0);
-  }
-  13% {
-    transform: translate(-1px, 0);
-  }
-  33% {
-    transform: translate(-1px, -1px);
-  }
-  47% {
-    transform: translate(-1px, 0);
-  }
-  80% {
-    transform: translate(1px, 0);
-  }
 }
 
 @keyframes blink {
@@ -88,19 +60,6 @@
   25%,
   75% {
     transform: translateY(-1px);
-  }
-}
-
-@keyframes scuttle {
-  0%,
-  27%,
-  60%,
-  100% {
-    transform: scaleX(1);
-  }
-  13%,
-  47% {
-    transform: scaleX(0.9);
   }
 }
 

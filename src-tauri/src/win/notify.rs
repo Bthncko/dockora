@@ -15,9 +15,8 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 use windows::Win32::Foundation::{POINT, RECT};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetCursorPos, GetWindowRect,
-    HWND_TOPMOST, IsWindowVisible, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SetWindowPos,
-    ShowWindow,
+    GetCursorPos, GetWindowRect, HWND_TOPMOST, IsWindowVisible, SW_HIDE, SW_SHOWNOACTIVATE,
+    SWP_NOACTIVATE, SetWindowPos, ShowWindow,
 };
 
 use super::placement::{self, EDGE, Edge};
@@ -185,10 +184,15 @@ pub fn cursor_inside(app: &AppHandle) -> bool {
 /// `width`/`height`: kart yığını (CSS piksel × sayfa zoom'u). 0 → gizle.
 /// Yer ayarı değişince sayfa yeniden çağırır (görünen kartlar yeni yere geçer).
 pub fn layout(app: &AppHandle, width: f64, height: f64) -> AppResult<()> {
-    let hwnd = window(app)?.hwnd()?;
+    let page = window(app)?;
+    let hwnd = page.hwnd()?;
+    let was_visible = unsafe { IsWindowVisible(hwnd) }.as_bool();
     if height <= 0.0 {
         unsafe {
             let _ = ShowWindow(hwnd, SW_HIDE);
+        }
+        if was_visible {
+            super::webview_memory::set_low(&page, true);
         }
         return Ok(());
     }
@@ -208,6 +212,9 @@ pub fn layout(app: &AppHandle, width: f64, height: f64) -> AppResult<()> {
             SWP_NOACTIVATE,
         )?;
         let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+    }
+    if !was_visible {
+        super::webview_memory::set_low(&page, false);
     }
     Ok(())
 }
