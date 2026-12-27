@@ -1,4 +1,5 @@
 import { useLayoutEffect, type RefObject } from "react";
+import { barLimit } from "../../lib/barLimit";
 import { commands, type Config } from "../../lib/ipc";
 
 /**
@@ -86,7 +87,7 @@ export function useCompact(
       }, 0);
       const cs = getComputedStyle(el);
       const room =
-        el.clientWidth -
+        barLimit(el) -
         parseFloat(cs.paddingLeft) -
         parseFloat(cs.paddingRight) -
         (parseFloat(cs.columnGap) || 0) * (sections.length - 1);

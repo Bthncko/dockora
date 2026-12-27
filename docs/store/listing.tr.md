@@ -42,7 +42,7 @@ Dock kapanınca Windows görev çubuğu kendiliğinden geri gelir. Windows'un ke
 16. Wi-Fi, Bluetooth, ses, parlaklık ve pil için hızlı paneller; sistem izleyici (işlemci, bellek, ağ), geri dönüşüm kutusu, Başlat düğmesi
 17. İsteğe bağlı: Windows bildirimleri dock tarzı kartlarda
 18. Gizlilik: hesap yok, istatistik yok, reklam yok; ayarlar yalnız bu bilgisayarda
-19. Türkçe ve İngilizce arayüz
+19. 8 dilde arayüz: Türkçe, İngilizce, Çince (Basitleştirilmiş), Japonca, Rusça, Korece, İspanyolca ve Almanca
 20. Ücretsiz ve açık kaynak (MIT)
 
 ## Anahtar kelimeler (≤7)

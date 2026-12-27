@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { barLimit } from "../../lib/barLimit";
 import { createMagnifier, type Magnifier } from "../../lib/magnify";
 import { useReducedMotion } from "../../lib/motion";
 import { commands, events, report, type AppItem } from "../../lib/ipc";
@@ -131,6 +132,7 @@ function useIconSize(
     const section = widget?.parentElement;
     if (!widget || !section) return;
     const measure = () => {
+      const content = section.closest<HTMLElement>('[data-dock-width="content"] [data-dock-bar]');
       const gap = parseFloat(getComputedStyle(section).columnGap) || 0;
       const others = [...section.children]
         .filter((c) => c !== widget)
@@ -138,7 +140,11 @@ function useIconSize(
         .map((c) => (c as HTMLElement).offsetWidth)
         .filter((w) => w > 0)
         .reduce((sum, w) => sum + w + gap, 0);
-      const room = section.clientWidth - others;
+      // `content` genişlikte bölüm ikonlar kadar geniştir; yer, çubuğun büyüyebileceği
+      // sınırdan ikonlar dışındaki her şey çıkarılarak bulunur (`barLimit`).
+      const room = content
+        ? barLimit(content) - (content.offsetWidth - widget.offsetWidth)
+        : section.clientWidth - others;
       const size = Math.floor((room + GAP) / Math.max(count, 1) - GAP);
       const next = { size: Math.max(MIN_ICON, Math.min(ICON, size)), room };
       // Aynı ölçüde yeniden çizme (komşu widget'lar her değiştiğinde gözlemci tetiklenir).
@@ -147,6 +153,8 @@ function useIconSize(
     // Gözlemci ilk ölçümü de kendisi yapar; bölüm ve komşu widget'lar değişince yeniler.
     const ro = new ResizeObserver(measure);
     ro.observe(section);
+    const host = section.closest<HTMLElement>("[data-dock-bar]")?.offsetParent;
+    if (host) ro.observe(host);
     for (const c of section.children) if (c !== widget) ro.observe(c);
     return () => ro.disconnect();
   }, [group, count, ICON, GAP]);

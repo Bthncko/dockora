@@ -42,7 +42,7 @@ When the dock closes, the Windows taskbar comes back on its own. To hide the Win
 16. Quick panels for Wi-Fi, Bluetooth, volume, brightness and battery; system monitor (CPU, memory, network), recycle bin, Start button
 17. Optional: Windows notifications shown as dock-style cards
 18. Privacy: no account, no analytics, no ads; settings stay on this PC
-19. Turkish and English interface
+19. Interface in 8 languages: English, Turkish, Chinese (Simplified), Japanese, Russian, Korean, Spanish and German
 20. Free and open source (MIT)
 
 ## Keywords (≤7)

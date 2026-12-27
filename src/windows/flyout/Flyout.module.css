@@ -2222,6 +2222,7 @@ button.iconBtn:hover {
 
 /* Canlı şarkı sözleri (A9): hapta tek satır, geniş görünümde önceki / geçerli / sonraki. */
 .lyricSlot {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -2240,7 +2241,22 @@ button.iconBtn:hover {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  animation: lyricIn 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: lyricIn 280ms cubic-bezier(0.22, 1, 0.36, 1) 90ms both;
+}
+
+/* Giden satır: yenisi gelirken aynı yerde yukarı kayıp solar (azaltılmış harekette hiç görünmez) */
+.lyricOld {
+  position: absolute;
+  right: 0;
+  top: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 18px;
+  color: rgba(255, 255, 255, 0.92);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  animation: lyricOut 110ms ease-in both;
 }
 
 .lyricBox {
@@ -2253,7 +2269,7 @@ button.iconBtn:hover {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  animation: lyricRise 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: lyricRise 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .lyricPrev,
@@ -2279,6 +2295,25 @@ button.iconBtn:hover {
   color: var(--text);
 }
 
+.lyricPrev,
+.lyricCur,
+.lyricNext {
+  transform-origin: 0 50%;
+  animation: 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.lyricPrev {
+  animation-name: lyricToPrev;
+}
+
+.lyricCur {
+  animation-name: lyricToCur;
+}
+
+.lyricNext {
+  animation-name: lyricToNext;
+}
+
 @keyframes lyricIn {
   from {
     opacity: 0;
@@ -2286,16 +2321,52 @@ button.iconBtn:hover {
   }
 }
 
+@keyframes lyricOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+/* Satırlar bir sıra yukarı kayar: her biri bir önceki yerinden ve görünüşünden başlar */
 @keyframes lyricRise {
   from {
-    opacity: 0.35;
-    transform: translateY(9px);
+    transform: translateY(24px);
+  }
+}
+
+@keyframes lyricToPrev {
+  from {
+    transform: scale(1.25);
+    color: var(--text);
+    opacity: 1;
+  }
+}
+
+@keyframes lyricToCur {
+  from {
+    transform: scale(0.8);
+    color: var(--text-3);
+    opacity: 0.8;
+  }
+}
+
+@keyframes lyricToNext {
+  from {
+    opacity: 0;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .lyricLine,
-  .lyricStack {
+  .lyricOld,
+  .lyricStack,
+  .lyricPrev,
+  .lyricCur,
+  .lyricNext {
     animation: none;
   }
 }
