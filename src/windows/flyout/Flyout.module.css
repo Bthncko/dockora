@@ -269,37 +269,11 @@
   height: 14px;
   border-radius: 2px;
   background: rgba(255, 255, 255, 0.85);
-  transform: scaleY(0.3);
-}
-
-.islandWave[data-playing] i {
-  /* Adımlı: yalnızca transform, saniyede ~20 kare (boşta pencere her karede boyanmasın). */
-  animation: islandWave 900ms steps(9, end) infinite;
-}
-
-.islandWave i:nth-child(2) {
-  animation-delay: -300ms;
-}
-
-.islandWave i:nth-child(3) {
-  animation-delay: -600ms;
-}
-
-.islandWave i:nth-child(4) {
-  animation-delay: -150ms;
-}
-
-@keyframes islandWave {
-  50% {
-    transform: scaleY(1);
-  }
+  /* Duran hâli; çalarken lib/frames.ts sürer. */
+  transform: scaleY(0.65);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .islandWave[data-playing] i {
-    animation: none;
-    transform: scaleY(0.65);
-  }
   .islandSwap {
     animation: none;
   }
@@ -339,22 +313,6 @@
   border-radius: 50%;
   background: #d97757;
   opacity: 0.35;
-  animation: islandDot 1s steps(10, end) infinite;
-}
-
-.islandDots i:nth-child(2) {
-  animation-delay: 160ms;
-}
-
-.islandDots i:nth-child(3) {
-  animation-delay: 320ms;
-}
-
-@keyframes islandDot {
-  40% {
-    opacity: 1;
-    transform: translateY(-1.5px);
-  }
 }
 
 .islandPanel {
@@ -1624,14 +1582,6 @@ button.iconBtn:hover {
   border-radius: 50%;
   background: var(--act);
   box-shadow: 0 0 6px var(--act);
-  /* Yalnız opaklık (kompozitörde): gölge animasyonu her karede yeniden boyar. */
-  animation: liveDot 1.8s steps(12, end) infinite;
-}
-
-@keyframes liveDot {
-  50% {
-    opacity: 0.45;
-  }
 }
 
 .liveBlock {

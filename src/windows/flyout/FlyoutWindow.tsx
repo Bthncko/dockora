@@ -19,6 +19,7 @@ import {
   type MediaState,
 } from "../../lib/ipc";
 import type { Rgb } from "../../lib/color";
+import { setDockVisible } from "../../lib/dockVisible";
 import { startConfigSync, useConfig } from "../../lib/store";
 import { applyTheme, uiScale } from "../../lib/theme";
 import { useAccentSource, useScheme } from "../../lib/themeEnv";
@@ -99,6 +100,14 @@ export function FlyoutWindow() {
   useEffect(() => {
     if (config) applyTheme(config.theme, { systemAccent, scheme });
   }, [config?.theme, systemAccent, scheme]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Tam ekranda hap gizlidir: sürekli hareketler (lib/frames) durur. Kart animasyonları sürer.
+  useEffect(() => {
+    const un = listen<boolean>(events.fullscreen, (e) => setDockVisible(!e.payload));
+    return () => {
+      un.then((off) => off());
+    };
+  }, []);
 
   useEffect(() => {
     const un = listen<FlyoutShow>(events.flyoutShow, (e) => {

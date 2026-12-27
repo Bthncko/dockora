@@ -1,12 +1,24 @@
-import { useId } from "react";
+import { useId, useRef, type CSSProperties } from "react";
+import { FRAME_MS, useFrames } from "../../lib/frames";
 import { t } from "../../lib/i18n";
 import type { IslandLive, LiveSource } from "../../lib/ipc";
 import { useTick } from "./env";
 import { COLOR, act, formatElapsed } from "./activityUtil";
+import { pulse } from "./livePoses";
 import styles from "./Flyout.module.css";
 
 /** Hapın kenarındaki küçük nokta (turuncu mikrofon, yeşil kamera, kırmızı ekran yakalama). */
 export type Dot = { key: string; color: string };
+
+function drawPulse(el: HTMLElement, n: number | null) {
+  el.style.opacity = n === null ? "" : pulse(n * FRAME_MS).toFixed(2);
+}
+
+function LiveDot({ style }: { style?: CSSProperties }) {
+  const ref = useRef<HTMLElement>(null);
+  useFrames(ref, drawPulse);
+  return <i ref={ref} className={styles.liveDot} style={style} />;
+}
 
 /** Kenar noktaları: hapın sağ ucunda, kompakt etkinliklerden bağımsız. */
 export function EdgeDots({ dots }: { dots: readonly Dot[] }) {
@@ -14,7 +26,7 @@ export function EdgeDots({ dots }: { dots: readonly Dot[] }) {
   return (
     <span className={styles.liveDots} aria-hidden>
       {dots.map((d) => (
-        <i key={d.key} className={styles.liveDot} style={act(d.color)} />
+        <LiveDot key={d.key} style={act(d.color)} />
       ))}
     </span>
   );
@@ -35,7 +47,7 @@ function Row({
 }) {
   return (
     <div className={styles.liveRow} style={act(color)}>
-      <i className={styles.liveDot} />
+      <LiveDot />
       <div className={styles.islandClaudeText}>
         <span className={styles.islandClaudeTitle}>{title}</span>
         <span className={styles.islandClaudeSub}>{sub}</span>

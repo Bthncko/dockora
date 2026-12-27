@@ -1,96 +1,106 @@
 import { useEffect, useRef } from "react";
 import { useDockVisible } from "../../lib/dockVisible";
+import { useFrames } from "../../lib/frames";
 import { useReducedMotion } from "../../lib/motion";
-import { WALK_FRAME_MS, WALK_MS, walkPose } from "./walk";
+import {
+  BLINK_MS,
+  IDLE_FRAME_MS,
+  SNAP_MS,
+  WALK_MS,
+  blinkPose,
+  snapPose,
+  walkPose,
+  workPose,
+} from "./poses";
 import styles from "./Crab.module.css";
 
-/** Boştaki hareketler: [öznitelik, ilk gecikme ms, aralık ms, süre ms] (eski döngü evreleri). */
-const BURSTS: [string, number, number, number][] = [
-  ["data-blink", 4600, 5000, 400],
-  ["data-snap", 1400, 7000, 560],
+/** Parçalara dönüşüm yazar; değer aynıysa dokunmaz (boşuna çizim yok). `""` = duran hâli. */
+function pose(svg: SVGSVGElement, part: "body" | "eyes" | "legs" | "pincer", value: string) {
+  const els =
+    part === "body" ? [svg] : Array.from(svg.querySelectorAll<SVGElement>(`.${styles[part]}`));
+  for (const el of els) if (el.style.transform !== value) el.style.transform = value;
+}
+
+type Move = {
+  first: number;
+  every: number;
+  ms: number;
+  /** `t` 0–1; `null`: duran hâline dön. */
+  draw: (svg: SVGSVGElement, t: number | null) => void;
+};
+
+const MOVES: Move[] = [
+  {
+    first: 4600,
+    every: 5000,
+    ms: BLINK_MS,
+    draw: (svg, t) => pose(svg, "eyes", t === null ? "" : blinkPose(t)),
+  },
+  {
+    first: 1400,
+    every: 7000,
+    ms: SNAP_MS,
+    draw: (svg, t) => pose(svg, "pincer", t === null ? "" : snapPose(t)),
+  },
+  {
+    first: 6820,
+    every: 11_000,
+    ms: WALK_MS,
+    draw: (svg, t) => {
+      const p = t === null ? null : walkPose(t);
+      pose(svg, "body", p?.body ?? "");
+      pose(svg, "legs", p?.legs ?? "");
+    },
+  },
 ];
 
-/**
- * Boşta kısa, tek seferlik hareketleri zamanlar; arada çalışan animasyon yoktur (boşta CPU).
- * Dock görünmezken ya da `working` iken (kendi sürekli animasyonu var) durur.
- */
-function useIdleBursts(ref: React.RefObject<SVGSVGElement | null>, active: boolean) {
+/** Boşta arada bir göz kırpar, kıskacını oynatır, yürür; aralarda hiçbir şey çizilmez. */
+function useIdleMoves(ref: React.RefObject<SVGSVGElement | null>, active: boolean) {
   useEffect(() => {
-    const el = ref.current;
-    if (!el || !active) return;
-    const timers = new Set<number>();
-    const later = (fn: () => void, ms: number) => {
-      const id = window.setTimeout(() => {
-        timers.delete(id);
-        fn();
-      }, ms);
-      timers.add(id);
-    };
-    for (const [attr, first, every, dur] of BURSTS) {
-      const run = () => {
-        el.setAttribute(attr, "");
-        later(() => el.removeAttribute(attr), dur + 50);
-        later(run, every);
+    const svg = ref.current;
+    if (!svg || !active) return;
+    const stops = MOVES.map(({ first, every, ms, draw }) => {
+      let frame: number | undefined;
+      const rest = () => {
+        window.clearInterval(frame);
+        draw(svg, null);
       };
-      later(run, first);
-    }
-    return () => {
-      timers.forEach((t) => window.clearTimeout(t));
-      for (const [attr] of BURSTS) el.removeAttribute(attr);
-    };
+      const run = () => {
+        next = window.setTimeout(run, every);
+        const start = performance.now();
+        frame = window.setInterval(() => {
+          const t = (performance.now() - start) / ms;
+          if (t >= 1) rest();
+          else draw(svg, t);
+        }, IDLE_FRAME_MS);
+      };
+      let next = window.setTimeout(run, first);
+      return () => {
+        window.clearTimeout(next);
+        rest();
+      };
+    });
+    return () => stops.forEach((stop) => stop());
   }, [ref, active]);
 }
 
-const WALK_FIRST_MS = 6820;
-const WALK_EVERY_MS = 11_000;
-
-/** Boştaki yürüyüş (walk.ts): kısa, tek seferlik, saniyede ~14 kare. */
-function useWalk(
-  ref: React.RefObject<SVGSVGElement | null>,
-  legsRef: React.RefObject<SVGGElement | null>,
-  active: boolean,
-) {
-  useEffect(() => {
-    const el = ref.current;
-    const legs = legsRef.current;
-    if (!el || !legs || !active) return;
-    let frame: number | undefined;
-    let next: number | undefined;
-    const rest = () => {
-      window.clearInterval(frame);
-      el.style.transform = "";
-      legs.style.transform = "";
-    };
-    const walk = () => {
-      next = window.setTimeout(walk, WALK_EVERY_MS);
-      const start = performance.now();
-      frame = window.setInterval(() => {
-        const t = (performance.now() - start) / WALK_MS;
-        if (t >= 1) return rest();
-        const pose = walkPose(t);
-        el.style.transform = pose.body;
-        legs.style.transform = pose.legs;
-      }, WALK_FRAME_MS);
-    };
-    next = window.setTimeout(walk, WALK_FIRST_MS);
-    return () => {
-      window.clearTimeout(next);
-      rest();
-    };
-  }, [ref, legsRef, active]);
+function drawWork(svg: SVGSVGElement, n: number | null) {
+  const p = n === null ? null : workPose(n);
+  pose(svg, "body", p?.body ?? "");
+  pose(svg, "legs", p?.legs ?? "");
+  pose(svg, "pincer", p?.pincer ?? "");
 }
 
 /**
  * Claude Code maskotu (piksel yengeç). 15x10'luk ızgara, <rect>'lerle; sakin
- * boşta animasyonları Crab.module.css'te; `working`: çalışırken tıkır tıkır (ada) (hareket azaltma global.css'ten gelir).
+ * boşta arada bir kıpırdar; `working`: çalışırken tıkır tıkır (ada).
  */
 export function Crab({ className, working }: { className?: string; working?: boolean }) {
   const ref = useRef<SVGSVGElement>(null);
-  const legsRef = useRef<SVGGElement>(null);
   const visible = useDockVisible();
   const reduced = useReducedMotion();
-  useIdleBursts(ref, visible && !working);
-  useWalk(ref, legsRef, visible && !working && !reduced);
+  useIdleMoves(ref, visible && !working && !reduced);
+  useFrames(ref, drawWork, !!working);
   return (
     <svg
       ref={ref}
@@ -103,7 +113,7 @@ export function Crab({ className, working }: { className?: string; working?: boo
       aria-hidden="true"
       focusable="false"
     >
-      <g ref={legsRef} className={styles.legs} fill="#D97757">
+      <g className={styles.legs} fill="#D97757">
         <rect x="3" y="7" width="1" height="2" />
         <rect x="5" y="7" width="1" height="2" />
         <rect x="9" y="7" width="1" height="2" />

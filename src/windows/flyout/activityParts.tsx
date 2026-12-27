@@ -1,4 +1,4 @@
-import { type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import {
   commands,
   report,
@@ -7,12 +7,14 @@ import {
   type StopwatchState,
   type TimerState,
 } from "../../lib/ipc";
+import { FRAME_MS, useFrames } from "../../lib/frames";
 import { t } from "../../lib/i18n";
 import { Crab } from "../../widgets/aiUsage/Crab";
 import { format, remainingMs } from "../../widgets/timer/clock";
 import { useTick } from "./env";
 import { EdgeDots, type Dot } from "./activityLive";
 import { COLOR, act, elapsedOf, formatElapsed, timerColor, type Compact } from "./activityUtil";
+import { dotPose, waveScale } from "./livePoses";
 import styles from "./Flyout.module.css";
 
 /** Çalan müziğin küçük kapağı ve dalgası. */
@@ -24,9 +26,17 @@ export function MusicLeft({ art }: { art: string | null }) {
   );
 }
 
+function drawWave(el: HTMLElement, n: number | null) {
+  Array.from(el.children as HTMLCollectionOf<HTMLElement>).forEach((bar, i) => {
+    bar.style.transform = n === null ? "" : `scaleY(${waveScale(n * FRAME_MS, i).toFixed(2)})`;
+  });
+}
+
 export function MusicRight() {
+  const ref = useRef<HTMLSpanElement>(null);
+  useFrames(ref, drawWave);
   return (
-    <span className={styles.islandWave} data-playing aria-hidden>
+    <span ref={ref} className={styles.islandWave} aria-hidden>
       <i />
       <i />
       <i />
@@ -39,9 +49,19 @@ export function ClaudeLeft() {
   return <Crab className={styles.islandCrab} working />;
 }
 
+function drawDots(el: HTMLElement, n: number | null) {
+  Array.from(el.children as HTMLCollectionOf<HTMLElement>).forEach((dot, i) => {
+    const pose = n === null ? null : dotPose(n * FRAME_MS, i);
+    dot.style.opacity = pose ? pose.opacity.toFixed(2) : "";
+    dot.style.transform = pose ? `translateY(${pose.y.toFixed(2)}px)` : "";
+  });
+}
+
 export function ClaudeRight() {
+  const ref = useRef<HTMLSpanElement>(null);
+  useFrames(ref, drawDots);
   return (
-    <span className={styles.islandDots} aria-hidden>
+    <span ref={ref} className={styles.islandDots} aria-hidden>
       <i />
       <i />
       <i />
