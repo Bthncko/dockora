@@ -6,6 +6,28 @@ Boyut: Store masaüstü görüntüleri için en az 1366×768, PNG, 16:9 önerili
 veri (gerçek e-posta, takvim başlığı, kullanıcı adı, dosya yolu) ve açık tarayıcı sekmeleri
 görünmemeli. Hep örnek veriyle çek (mevcut mock yaklaşımı).
 
+## Çekilen set (27 Aralık 2026, v0.6.0)
+
+`screenshots/tr/` ve `screenshots/en/`: aynı 10 kare, 1920×1080 PNG. Arayüz, uygulamanın kendi
+sayfaları örnek veriyle çizilerek alındı; masaüstü, uygulama simgeleri, şarkı ve kapak bizim
+çizimimiz (başka marka ya da kişisel veri yok). Ayarlar penceresinin başlık çubuğu da çizim.
+
+| Dosya                 | İçerik                                                        |
+| --------------------- | ------------------------------------------------------------- |
+| `01-overview`         | Masaüstü: dock, açık takvim paneli, üstte ada                 |
+| `02-dock-styles`      | Beş dock stili                                                |
+| `03-island`           | Ada: pomodoro, toplantı, indirme, yağmur, bildirim, boşta hap |
+| `04-indicators`       | Altı gösterge stili                                           |
+| `05-music-lyrics`     | Şarkı sözleri ve medya kartı                                  |
+| `06-calendar-weather` | Takvim ve hava panelleri                                      |
+| `07-settings`         | Görünüm ayarları                                              |
+| `08-themes`           | Hazır temalar                                                 |
+| `09-quick-panels`     | Pil, Wi-Fi ve ses panelleri                                   |
+| `10-first-run-guide`  | İlk açılış rehberi                                            |
+
+`04-indicators`, `06-calendar-weather` ve tr `10-first-run-guide` v0.6.0 sonrası düzeltmelerle
+(gösterge stil adları, hava panelinde gün adı, "Otomatik") yeniden çekildi.
+
 ## Mevcut `docs/screenshots` içinden doğrudan kullanılabilecekler
 
 Çoğu 1366×768'den küçük (GitHub README için çekilmiş); Store'da **tek başına** yüklenemez,
