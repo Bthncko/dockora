@@ -741,8 +741,7 @@ const dict: Record<string, string> = {
   "Canlı şarkı sözleri": "ライブ歌詞",
   "Müzik çalarken şarkının zaman damgalı sözü LRCLIB'den (lrclib.net) çekilir; hapta o anki satır akar, üzerine gelince önceki ve sonraki satırlar görünür. Şarkı adı, sanatçı, albüm ve süre üçüncü taraf sunucuya gönderilir; bu yüzden varsayılan kapalıdır. Söz bulunamazsa hiçbir şey gösterilmez. Sözler bellekte tutulur, diske yazılmaz.":
     "音楽の再生中、曲に同期した歌詞を LRCLIB (lrclib.net) から取得します。ピルには現在の行が表示され、ポインターを重ねると前後の行も表示されます。曲名、アーティスト、アルバム、長さがこのサードパーティのサーバーに送信されるため、既定ではオフです。歌詞が見つからない場合は何も表示されません。歌詞はメモリ上にのみ保持され、ディスクには書き込まれません。",
-  "Dynamic Island": "Dynamic Island",
-  "Island kipini aç": "アイランド モードをオンにする",
+  "Adayı aç": "アイランド モードをオンにする",
   "Kartlar ekran kenarındaki tek bir hapta gösterilir: boşta küçük durur, olay gelince ya da üzerine gelince kartın boyuna genişler. Hap opaktır (cam efekti kullanılmaz); tam ekran uygulamada gizlenir.":
     "カードは、画面の端から下がる 1 つのピルの中に表示されます。待機中は小さく、何かが起きるとカードの大きさに広がり、ポインターを重ねても広がります。ピルは不透明 (ガラス効果なし) で、全画面のアプリでは非表示になります。",
   "Boşta görünüm": "待機中の見た目",
@@ -774,6 +773,8 @@ const dict: Record<string, string> = {
   Stil: "スタイル",
   "Ses, parlaklık ve kilit kartlarının biçimi. Dikey stil, ayrı konum seçmedikçe bu kartları ekranın sağ kenarının ortasına koyar.":
     "音量、明るさ、ロックのカードの形。縦型スタイルでは、位置を別に設定しない限り、これらのカードは画面右端の中央に表示されます。",
+  Kapsül: "カプセル",
+  Kaydırıcı: "スライダー",
   Dilimli: "分割",
   Halka: "リング",
   Dikey: "縦型",
@@ -1061,8 +1062,8 @@ const dict: Record<string, string> = {
     "Dock は、画面の端に沿ったストリップ、フローティング バー、または中央のアイランドにできます。",
   "Dock'un yeri": "Dock の位置",
   "Ekranın altı": "画面の下部",
-  "Dynamic Island açıkken müzik, zamanlayıcı, indirme ve bildirimler ekranın üstünde tek bir hapta toplanır.":
-    "Dynamic Island をオンにすると、音楽、タイマー、ダウンロード、通知が画面上部の 1 つのピルにまとまります。",
+  "Ada açıkken müzik, zamanlayıcı, indirme ve bildirimler ekranın üstünde tek bir hapta toplanır.":
+    "アイランドをオンにすると、音楽、タイマー、ダウンロード、通知が画面上部の 1 つのピルにまとまります。",
   "Çalan parça": "再生中",
   "Kapalıyken kartlar ayrı ayrı çıkar.": "オフにすると、カードは個別に表示されます。",
   "Ses ve parlaklık tuşlarına basınca Windows'un kendi göstergesi yerine dock'un kartı çıksın mı?":

@@ -751,8 +751,7 @@ const dict: Record<string, string> = {
   "Canlı şarkı sözleri": "Live-Songtexte",
   "Müzik çalarken şarkının zaman damgalı sözü LRCLIB'den (lrclib.net) çekilir; hapta o anki satır akar, üzerine gelince önceki ve sonraki satırlar görünür. Şarkı adı, sanatçı, albüm ve süre üçüncü taraf sunucuya gönderilir; bu yüzden varsayılan kapalıdır. Söz bulunamazsa hiçbir şey gösterilmez. Sözler bellekte tutulur, diske yazılmaz.":
     "Während Musik läuft, werden die zeitsynchronen Songtexte von LRCLIB (lrclib.net) abgerufen; die Kapsel zeigt die aktuelle Zeile, beim Darüberfahren erscheinen die vorige und die nächste. Songtitel, Interpret, Album und Dauer werden an diesen Drittanbieter-Server gesendet, deshalb ist dies standardmäßig aus. Werden keine Texte gefunden, erscheint nichts. Texte bleiben nur im Speicher und werden nie auf die Festplatte geschrieben.",
-  "Dynamic Island": "Dynamic Island",
-  "Island kipini aç": "Inselmodus einschalten",
+  "Adayı aç": "Inselmodus einschalten",
   "Kartlar ekran kenarındaki tek bir hapta gösterilir: boşta küçük durur, olay gelince ya da üzerine gelince kartın boyuna genişler. Hap opaktır (cam efekti kullanılmaz); tam ekran uygulamada gizlenir.":
     "Karten erscheinen in einer einzelnen Kapsel, die am Bildschirmrand hängt: im Ruhezustand klein, wächst sie auf die Kartengröße, wenn etwas passiert, und auch beim Darüberfahren. Die Kapsel ist deckend (ohne Glaseffekt) und wird in Vollbild-Apps ausgeblendet.",
   "Boşta görünüm": "Ruhezustand",
@@ -784,6 +783,8 @@ const dict: Record<string, string> = {
   Stil: "Stil",
   "Ses, parlaklık ve kilit kartlarının biçimi. Dikey stil, ayrı konum seçmedikçe bu kartları ekranın sağ kenarının ortasına koyar.":
     "Form der Karten für Lautstärke, Helligkeit und Sperre. Der vertikale Stil setzt diese Karten in die Mitte des rechten Bildschirmrands, sofern du keine eigene Position festlegst.",
+  Kapsül: "Kapsel",
+  Kaydırıcı: "Regler",
   Dilimli: "Segmentiert",
   Halka: "Ring",
   Dikey: "Vertikal",
@@ -1075,8 +1076,8 @@ const dict: Record<string, string> = {
     "Das Dock kann eine Leiste am Bildschirmrand, eine schwebende Leiste oder eine Insel in der Mitte sein.",
   "Dock'un yeri": "Dock-Position",
   "Ekranın altı": "Unterer Bildschirmrand",
-  "Dynamic Island açıkken müzik, zamanlayıcı, indirme ve bildirimler ekranın üstünde tek bir hapta toplanır.":
-    "Mit Dynamic Island sammeln sich Musik, Timer, Downloads und Benachrichtigungen in einer einzigen Kapsel am oberen Bildschirmrand.",
+  "Ada açıkken müzik, zamanlayıcı, indirme ve bildirimler ekranın üstünde tek bir hapta toplanır.":
+    "Mit der Insel sammeln sich Musik, Timer, Downloads und Benachrichtigungen in einer einzigen Kapsel am oberen Bildschirmrand.",
   "Çalan parça": "Wiedergabe",
   "Kapalıyken kartlar ayrı ayrı çıkar.": "Wenn aus, erscheinen die Karten einzeln.",
   "Ses ve parlaklık tuşlarına basınca Windows'un kendi göstergesi yerine dock'un kartı çıksın mı?":

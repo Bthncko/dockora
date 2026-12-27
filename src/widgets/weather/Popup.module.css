@@ -111,7 +111,8 @@
 
 .day {
   display: grid;
-  grid-template-columns: 52px 24px 30px 30px 1fr 32px;
+  /* İlk sütun: en uzun gün adı ("Tomorrow") sığsın. */
+  grid-template-columns: 68px 24px 30px 30px 1fr 32px;
   align-items: center;
   gap: 6px;
   height: 34px;

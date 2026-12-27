@@ -5,7 +5,7 @@
 **Dockora** is a glass-style dock
 that replaces the Windows 11 taskbar. Open apps, clock and calendar, music (including
 the Spotify queue), weather, volume, battery, Wi-Fi and Bluetooth — all in one bar. On top there is an
-optional Dynamic Island and Apple-style volume and brightness indicators, and almost
+optional island and Apple-style volume and brightness indicators, and almost
 every part of the dock, its widgets and the indicators can be restyled.
 
 Built with Tauri 2 (Rust) + React + TypeScript. Free and open source (MIT).
@@ -34,7 +34,7 @@ Built with Tauri 2 (Rust) + React + TypeScript. Free and open source (MIT).
 - **Weather** – current conditions for any city (Open-Meteo, no API key needed)
 - **System tray** – volume, battery, Wi-Fi and Bluetooth
 - **Dock-style notifications** – Windows notifications shown as dock cards (optional)
-- **Dynamic Island** – a pill at the top of the screen for indicators and live
+- **Island** – a pill at the top of the screen for indicators and live
   activities: timers, meetings, downloads, rain, music, song lyrics (optional)
 - **Indicators** – six styles for volume, brightness, lock keys and media, plus mic,
   camera, charging, Bluetooth, network, keyboard layout, screenshot and USB
@@ -45,14 +45,14 @@ Built with Tauri 2 (Rust) + React + TypeScript. Free and open source (MIT).
 - **Eight languages** – English, Turkish, Chinese, Japanese, Russian, Korean, Spanish
   and German (see [Languages](#languages))
 
-## Dynamic Island
+## Island
 
 A small pill at the top center of the screen. Indicators such as volume, brightness,
 Caps Lock and Bluetooth open from it, and it grows when you hover over it. While
 Claude Code is working a crab shows up, while music plays the album art does; when
 both happen they sit side by side.
 
-![Dynamic Island](docs/screenshots/island.gif)
+![Island](docs/screenshots/island.gif)
 
 Live activities: timer, stopwatch and pomodoro; a meeting countdown with a **Join**
 button; browser downloads; a rain alert; notification drops; a dot while the mic or
@@ -66,12 +66,12 @@ pill. The longer the line, the wider the island grows; lyrics are never cut off.
 
 ![Song lyrics](docs/screenshots/lyrics.gif)
 
-The island is off by default: turn it on in **Settings → Flyouts → Dynamic Island**.
+The island is off by default: turn it on in **Settings → Flyouts → Island**.
 When it is off, indicators show up as separate cards.
 
 ## Indicators
 
-Six styles for the volume, brightness, lock key and media cards: Apple, Windows 11,
+Six styles for the volume, brightness, lock key and media cards: Capsule, Slider,
 Minimal, Segmented, Ring and Vertical. Size, corners, glass, fill color and the
 entry animation are adjustable, and each card can go in its own spot. There are
 also indicators for the mic, camera, charging and battery, Bluetooth, network,
@@ -120,7 +120,7 @@ keyboard layout, screenshots and USB, each with its own switch.
 - **Hide the Windows taskbar:** right-click an empty spot on the dock →
   **Hide the Windows taskbar**. The Windows taskbar comes back when the dock closes.
 - **Settings:** same menu → **Settings…**. The dock's look, themes, widget
-  placement, flyouts and the Dynamic Island, weather city, calendar subscriptions
+  placement, flyouts and the island, weather city, calendar subscriptions
   and the language are here.
 - **Calendar:** Settings → Clock & calendar → paste Google Calendar's "secret
   address in iCal format". Keep that address private.

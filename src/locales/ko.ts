@@ -737,8 +737,7 @@ const dict: Record<string, string> = {
   "Canlı şarkı sözleri": "실시간 가사",
   "Müzik çalarken şarkının zaman damgalı sözü LRCLIB'den (lrclib.net) çekilir; hapta o anki satır akar, üzerine gelince önceki ve sonraki satırlar görünür. Şarkı adı, sanatçı, albüm ve süre üçüncü taraf sunucuya gönderilir; bu yüzden varsayılan kapalıdır. Söz bulunamazsa hiçbir şey gösterilmez. Sözler bellekte tutulur, diske yazılmaz.":
     "음악이 재생되는 동안 시간에 맞춘 가사를 LRCLIB(lrclib.net)에서 가져오며, 알약에 현재 줄이 표시되고 마우스를 올리면 이전/다음 줄이 보입니다. 곡 제목, 아티스트, 앨범, 길이가 해당 외부 서버로 전송되므로 기본적으로 꺼져 있습니다. 가사를 찾지 못하면 아무것도 표시하지 않습니다. 가사는 메모리에만 보관되며 디스크에 기록되지 않습니다.",
-  "Dynamic Island": "Dynamic Island",
-  "Island kipini aç": "아일랜드 모드 켜기",
+  "Adayı aç": "아일랜드 모드 켜기",
   "Kartlar ekran kenarındaki tek bir hapta gösterilir: boşta küçük durur, olay gelince ya da üzerine gelince kartın boyuna genişler. Hap opaktır (cam efekti kullanılmaz); tam ekran uygulamada gizlenir.":
     "카드가 화면 가장자리에 매달린 하나의 알약 안에 나타납니다. 대기 중에는 작고, 무언가 일어나거나 마우스를 올리면 카드 크기로 커집니다. 알약은 불투명하며(유리 효과 없음) 전체 화면 앱에서는 숨겨집니다.",
   "Boşta görünüm": "대기 시 모양",
@@ -769,6 +768,8 @@ const dict: Record<string, string> = {
   Stil: "스타일",
   "Ses, parlaklık ve kilit kartlarının biçimi. Dikey stil, ayrı konum seçmedikçe bu kartları ekranın sağ kenarının ortasına koyar.":
     "볼륨, 밝기, 잠금 카드의 모양. 세로 스타일은 별도 위치를 지정하지 않으면 이 카드들을 화면 오른쪽 가장자리 중앙에 둡니다.",
+  Kapsül: "캡슐",
+  Kaydırıcı: "슬라이더",
   Dilimli: "분할",
   Halka: "링",
   Dikey: "세로",
@@ -1051,8 +1052,8 @@ const dict: Record<string, string> = {
     "독은 화면 가장자리를 따라가는 스트립, 떠 있는 막대, 또는 가운데의 아일랜드가 될 수 있습니다.",
   "Dock'un yeri": "독 위치",
   "Ekranın altı": "화면 아래쪽",
-  "Dynamic Island açıkken müzik, zamanlayıcı, indirme ve bildirimler ekranın üstünde tek bir hapta toplanır.":
-    "Dynamic Island를 켜면 음악, 타이머, 다운로드, 알림이 화면 위쪽의 알약 하나에 모입니다.",
+  "Ada açıkken müzik, zamanlayıcı, indirme ve bildirimler ekranın üstünde tek bir hapta toplanır.":
+    "아일랜드를 켜면 음악, 타이머, 다운로드, 알림이 화면 위쪽의 알약 하나에 모입니다.",
   "Çalan parça": "지금 재생 중",
   "Kapalıyken kartlar ayrı ayrı çıkar.": "끄면 카드가 따로 나타납니다.",
   "Ses ve parlaklık tuşlarına basınca Windows'un kendi göstergesi yerine dock'un kartı çıksın mı?":

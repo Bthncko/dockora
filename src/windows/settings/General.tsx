@@ -36,7 +36,7 @@ export function General({ config }: { config: Config }) {
           <Select<Config["language"]>
             label={t("Dil · Language")}
             value={config.language}
-            options={[{ value: "auto", label: "Auto" }, ...LANGUAGES]}
+            options={[{ value: "auto", label: t("Otomatik") }, ...LANGUAGES]}
             onChange={(language) => updateConfig((c) => ({ ...c, language }))}
           />
         </Row>

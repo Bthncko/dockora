@@ -47,7 +47,7 @@ function Choice({
 
 function LangStep({ config }: { config: Config }) {
   const options: { value: Config["language"]; label: string }[] = [
-    { value: "auto", label: "Auto" },
+    { value: "auto", label: t("Otomatik") },
     ...LANGUAGES,
   ];
   return (
@@ -143,7 +143,7 @@ function IslandStep({ config }: { config: Config }) {
     <>
       <p className={styles.lead}>
         {t(
-          "Dynamic Island açıkken müzik, zamanlayıcı, indirme ve bildirimler ekranın üstünde tek bir hapta toplanır.",
+          "Ada açıkken müzik, zamanlayıcı, indirme ve bildirimler ekranın üstünde tek bir hapta toplanır.",
         )}
       </p>
       <div className={styles.islandDemo} aria-hidden>
@@ -159,11 +159,11 @@ function IslandStep({ config }: { config: Config }) {
       </div>
       <div className={styles.row}>
         <span className={styles.rowText}>
-          {t("Dynamic Island")}
+          {t("Ada")}
           <span className={styles.rowHint}>{t("Kapalıyken kartlar ayrı ayrı çıkar.")}</span>
         </span>
         <Toggle
-          label={t("Dynamic Island")}
+          label={t("Ada")}
           checked={on}
           onChange={(enabled) =>
             set((c) => ({
@@ -222,7 +222,7 @@ const TITLES: Record<Step, () => string> = {
   lang: () => t("Dil"),
   theme: () => t("Tema"),
   dock: () => t("Dock görünümü"),
-  island: () => t("Dynamic Island"),
+  island: () => t("Ada"),
   indicators: () => t("Göstergeler"),
   done: () => t("Hazırsın"),
 };

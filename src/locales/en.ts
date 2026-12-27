@@ -882,6 +882,8 @@ export const EN: Record<string, string> = {
   Stil: "Style",
   "Ses, parlaklık ve kilit kartlarının biçimi. Dikey stil, ayrı konum seçmedikçe bu kartları ekranın sağ kenarının ortasına koyar.":
     "Shape of the volume, brightness and lock cards. The vertical style puts these cards in the middle of the right screen edge unless you set a separate position.",
+  Kapsül: "Capsule",
+  Kaydırıcı: "Slider",
   Dilimli: "Segmented",
   Halka: "Ring",
   Dikey: "Vertical",
@@ -1024,9 +1026,8 @@ export const EN: Record<string, string> = {
   "Değişiklikleri sıfırla": "Reset changes",
   "Yukarı taşı": "Move up",
   "Aşağı taşı": "Move down",
-  // --- Dynamic Island kipi -----------------------------------------------------
-  "Dynamic Island": "Dynamic Island",
-  "Island kipini aç": "Turn on island mode",
+  // --- Ada kipi -----------------------------------------------------
+  "Adayı aç": "Turn on island mode",
   "Kartlar ekran kenarındaki tek bir hapta gösterilir: boşta küçük durur, olay gelince ya da üzerine gelince kartın boyuna genişler. Hap opaktır (cam efekti kullanılmaz); tam ekran uygulamada gizlenir.":
     "Cards appear inside a single pill hanging from the screen edge: small when idle, it grows to the card's size when something happens, and also when you hover over it. The pill is opaque (no glass effect) and hides in full-screen apps.",
   "Boşta görünüm": "Idle look",
@@ -1343,8 +1344,8 @@ export const EN: Record<string, string> = {
     "The dock can be a strip along the screen edge, a floating bar, or an island in the middle.",
   "Dock'un yeri": "Dock position",
   "Ekranın altı": "Bottom of the screen",
-  "Dynamic Island açıkken müzik, zamanlayıcı, indirme ve bildirimler ekranın üstünde tek bir hapta toplanır.":
-    "With Dynamic Island on, music, timers, downloads and notifications gather in a single pill at the top of the screen.",
+  "Ada açıkken müzik, zamanlayıcı, indirme ve bildirimler ekranın üstünde tek bir hapta toplanır.":
+    "With the island on, music, timers, downloads and notifications gather in a single pill at the top of the screen.",
   "Çalan parça": "Now playing",
   "Kapalıyken kartlar ayrı ayrı çıkar.": "When off, cards appear separately.",
   "Ses ve parlaklık tuşlarına basınca Windows'un kendi göstergesi yerine dock'un kartı çıksın mı?":

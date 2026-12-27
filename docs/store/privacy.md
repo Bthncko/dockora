@@ -43,7 +43,7 @@ Dockora bu hizmetlere kimlik, e-posta ya da cihaz tanımlayıcı göndermez.
 ### Yalnızca cihazda kalanlar
 
 - **Ayarlar, temalar, profiller:** `%APPDATA%\com.proxd.akillidock` klasöründe.
-- **Pano geçmişi** (Dynamic Island benzeri "ada"da, isteğe bağlı, varsayılan **kapalı**):
+- **Pano geçmişi** (ekranın üstündeki "ada"da, isteğe bağlı, varsayılan **kapalı**):
   son 20 öğe bellekte tutulur; hiçbir yere gönderilmez, günlüğe yazılmaz. Parola
   yöneticilerinin "kaydetme" diye işaretlediği içerik hiç alınmaz. "Diske kaydet" ayrıca
   açılırsa yerel ayar klasörüne yazılır. Özelliği kapatınca bellekteki geçmiş silinir.

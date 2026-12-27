@@ -133,7 +133,7 @@ function activityTexts(id: ActivityId): { label: string; hint: string } {
   }
 }
 
-/** Dynamic Island kipi: kartlar ekran kenarındaki tek bir hapta. */
+/** Ada kipi: kartlar ekran kenarındaki tek bir hapta. */
 function IslandCard({ f }: { f: Flyouts }) {
   const isl = f.island;
   const off = !f.enabled || !isl.enabled;
@@ -141,16 +141,16 @@ function IslandCard({ f }: { f: Flyouts }) {
     patch((x) => ({ ...x, island: { ...x.island, ...change } }));
   return (
     <>
-      <h3 className={styles.subTitle}>{t("Dynamic Island")}</h3>
+      <h3 className={styles.subTitle}>{t("Ada")}</h3>
       <Card>
         <Row
-          label={t("Island kipini aç")}
+          label={t("Adayı aç")}
           hint={t(
             "Kartlar ekran kenarındaki tek bir hapta gösterilir: boşta küçük durur, olay gelince ya da üzerine gelince kartın boyuna genişler. Hap opaktır (cam efekti kullanılmaz); tam ekran uygulamada gizlenir.",
           )}
         >
           <Toggle
-            label={t("Island kipini aç")}
+            label={t("Adayı aç")}
             checked={isl.enabled}
             disabled={!f.enabled}
             onChange={(enabled) => set({ enabled })}
@@ -409,8 +409,8 @@ function Look({ f }: { f: Flyouts }) {
             label={t("Stil")}
             value={st.preset}
             options={[
-              { value: "apple", label: "Apple" },
-              { value: "fluent", label: "Fluent" },
+              { value: "apple", label: t("Kapsül") },
+              { value: "fluent", label: t("Kaydırıcı") },
               { value: "minimal", label: "Minimal" },
               { value: "segmented", label: t("Dilimli") },
               { value: "ring", label: t("Halka") },

@@ -745,8 +745,7 @@ const dict: Record<string, string> = {
   "Canlı şarkı sözleri": "Текст песни в реальном времени",
   "Müzik çalarken şarkının zaman damgalı sözü LRCLIB'den (lrclib.net) çekilir; hapta o anki satır akar, üzerine gelince önceki ve sonraki satırlar görünür. Şarkı adı, sanatçı, albüm ve süre üçüncü taraf sunucuya gönderilir; bu yüzden varsayılan kapalıdır. Söz bulunamazsa hiçbir şey gösterilmez. Sözler bellekte tutulur, diske yazılmaz.":
     "Во время музыки синхронизированный по времени текст песни загружается из LRCLIB (lrclib.net); капсула показывает текущую строку, а при наведении — предыдущую и следующую. Название песни, исполнитель, альбом и длительность отправляются на этот сторонний сервер, поэтому по умолчанию выключено. Если текст не найден, ничего не показывается. Текст хранится только в памяти и не пишется на диск.",
-  "Dynamic Island": "Dynamic Island",
-  "Island kipini aç": "Включить режим острова",
+  "Adayı aç": "Включить режим острова",
   "Kartlar ekran kenarındaki tek bir hapta gösterilir: boşta küçük durur, olay gelince ya da üzerine gelince kartın boyuna genişler. Hap opaktır (cam efekti kullanılmaz); tam ekran uygulamada gizlenir.":
     "Карточки появляются внутри одной капсулы, свисающей с края экрана: в покое она маленькая, при событии или наведении увеличивается до размера карточки. Капсула непрозрачна (без эффекта стекла) и скрывается в полноэкранных приложениях.",
   "Boşta görünüm": "Вид в покое",
@@ -778,6 +777,8 @@ const dict: Record<string, string> = {
   Stil: "Стиль",
   "Ses, parlaklık ve kilit kartlarının biçimi. Dikey stil, ayrı konum seçmedikçe bu kartları ekranın sağ kenarının ortasına koyar.":
     "Форма карточек громкости, яркости и блокировки. Вертикальный стиль размещает их посередине правого края экрана, если не задано отдельное положение.",
+  Kapsül: "Капсула",
+  Kaydırıcı: "Ползунок",
   Dilimli: "Сегменты",
   Halka: "Кольцо",
   Dikey: "Вертикальный",
@@ -1066,8 +1067,8 @@ const dict: Record<string, string> = {
     "Док может быть полосой вдоль края экрана, плавающей панелью или островом посередине.",
   "Dock'un yeri": "Положение дока",
   "Ekranın altı": "Низ экрана",
-  "Dynamic Island açıkken müzik, zamanlayıcı, indirme ve bildirimler ekranın üstünde tek bir hapta toplanır.":
-    "При включённом Dynamic Island музыка, таймеры, загрузки и уведомления собираются в одной капсуле вверху экрана.",
+  "Ada açıkken müzik, zamanlayıcı, indirme ve bildirimler ekranın üstünde tek bir hapta toplanır.":
+    "Пока остров включён, музыка, таймеры, загрузки и уведомления собираются в одной капсуле вверху экрана.",
   "Çalan parça": "Сейчас играет",
   "Kapalıyken kartlar ayrı ayrı çıkar.": "Если выключено, карточки появляются отдельно.",
   "Ses ve parlaklık tuşlarına basınca Windows'un kendi göstergesi yerine dock'un kartı çıksın mı?":

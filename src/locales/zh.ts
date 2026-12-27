@@ -722,8 +722,7 @@ const dict: Record<string, string> = {
   "Canlı şarkı sözleri": "实时歌词",
   "Müzik çalarken şarkının zaman damgalı sözü LRCLIB'den (lrclib.net) çekilir; hapta o anki satır akar, üzerine gelince önceki ve sonraki satırlar görünür. Şarkı adı, sanatçı, albüm ve süre üçüncü taraf sunucuya gönderilir; bu yüzden varsayılan kapalıdır. Söz bulunamazsa hiçbir şey gösterilmez. Sözler bellekte tutulur, diske yazılmaz.":
     "播放音乐时，会从 LRCLIB (lrclib.net) 获取与歌曲同步的歌词；胶囊显示当前一行，悬停可看到上一行和下一行。歌曲标题、艺术家、专辑和时长会发送到该第三方服务器，因此默认关闭。找不到歌词时不显示任何内容。歌词只保存在内存中，绝不会写入磁盘。",
-  "Dynamic Island": "Dynamic Island",
-  "Island kipini aç": "开启岛模式",
+  "Adayı aç": "开启岛模式",
   "Kartlar ekran kenarındaki tek bir hapta gösterilir: boşta küçük durur, olay gelince ya da üzerine gelince kartın boyuna genişler. Hap opaktır (cam efekti kullanılmaz); tam ekran uygulamada gizlenir.":
     "卡片显示在悬挂于屏幕边缘的单个胶囊内：空闲时很小，有事件发生时会扩展到卡片大小，悬停时也会扩展。胶囊不透明（无玻璃效果），在全屏应用中会隐藏。",
   "Boşta görünüm": "空闲外观",
@@ -754,6 +753,8 @@ const dict: Record<string, string> = {
   Stil: "样式",
   "Ses, parlaklık ve kilit kartlarının biçimi. Dikey stil, ayrı konum seçmedikçe bu kartları ekranın sağ kenarının ortasına koyar.":
     "音量、亮度和锁定卡片的形状。除非单独设置位置，否则竖向样式会将这些卡片放在屏幕右边缘中间。",
+  Kapsül: "胶囊",
+  Kaydırıcı: "滑块",
   Dilimli: "分段",
   Halka: "圆环",
   Dikey: "竖向",
@@ -1027,8 +1028,8 @@ const dict: Record<string, string> = {
     "Dock 可以是沿屏幕边缘的条形、悬浮栏，或位于中间的岛。",
   "Dock'un yeri": "Dock 位置",
   "Ekranın altı": "屏幕底部",
-  "Dynamic Island açıkken müzik, zamanlayıcı, indirme ve bildirimler ekranın üstünde tek bir hapta toplanır.":
-    "开启 Dynamic Island 后，音乐、计时器、下载和通知会集中在屏幕顶部的一个胶囊中。",
+  "Ada açıkken müzik, zamanlayıcı, indirme ve bildirimler ekranın üstünde tek bir hapta toplanır.":
+    "开启岛模式后，音乐、计时器、下载和通知会集中在屏幕顶部的一个胶囊中。",
   "Çalan parça": "正在播放",
   "Kapalıyken kartlar ayrı ayrı çıkar.": "关闭后，卡片会分别显示。",
   "Ses ve parlaklık tuşlarına basınca Windows'un kendi göstergesi yerine dock'un kartı çıksın mı?":

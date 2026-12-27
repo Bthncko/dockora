@@ -5,7 +5,7 @@
 **Dockora**, Windows 11 görev çubuğunun yerine
 geçen, cam görünümlü bir dock. Açık uygulamalar, saat ve takvim, müzik (Spotify
 sıradakiler dahil), hava durumu, ses, pil, Wi-Fi ve Bluetooth tek çubukta. Üstte
-isteğe bağlı bir Dynamic Island, Apple tarzı ses ve parlaklık göstergeleri var;
+isteğe bağlı bir ada, Apple tarzı ses ve parlaklık göstergeleri var;
 dock'un, araçların ve göstergelerin görünümü baştan sona değiştirilebilir.
 
 ![Dockora tanıtım](docs/screenshots/demo.gif)
@@ -24,14 +24,14 @@ dock'un, araçların ve göstergelerin görünümü baştan sona değiştirilebi
 
 > Beğendiysen sağ üstten ⭐ vermeyi unutma; projenin daha çok kişiye ulaşmasına yardım ediyor.
 
-## Dynamic Island
+## Ada
 
 Ekranın üst ortasında duran küçük bir hap. Ses, parlaklık, Caps Lock ve Bluetooth
 gibi göstergeler buradan açılır; imleci üzerine getirince büyür. Claude Code
 çalışırken yengeç, müzik çalarken albüm kapağı görünür; ikisi aynı anda olursa yan
 yana durur.
 
-![Dynamic Island](docs/screenshots/island.gif)
+![Ada](docs/screenshots/island.gif)
 
 Canlı etkinlikler: zamanlayıcı, kronometre ve pomodoro; toplantıya geri sayım ve
 **Katıl** düğmesi; tarayıcı indirmeleri; yağmur uyarısı; bildirim damlası;
@@ -45,13 +45,13 @@ kadar uzunsa ada o kadar genişler, söz hiç kesilmez.
 
 ![Şarkı sözleri](docs/screenshots/lyrics.gif)
 
-Ada varsayılan olarak kapalıdır: **Ayarlar → Göstergeler → Dynamic Island**'dan
+Ada varsayılan olarak kapalıdır: **Ayarlar → Göstergeler → Ada**'dan
 açılır. Kapalıyken göstergeler ayrı kartlarda çıkar.
 
 ## Göstergeler
 
-Ses, parlaklık, kilit tuşları ve medya kartları için altı stil: Apple, Windows 11,
-Minimal, Segmentli, Halka ve Dikey. Boyut, köşe, cam, dolgu rengi ve giriş
+Ses, parlaklık, kilit tuşları ve medya kartları için altı stil: Kapsül, Kaydırıcı,
+Minimal, Dilimli, Halka ve Dikey. Boyut, köşe, cam, dolgu rengi ve giriş
 animasyonu ayarlanabilir; her kart ayrı bir yere konabilir. Mikrofon, kamera,
 şarj ve pil, Bluetooth, internet, klavye dili, ekran görüntüsü ve USB için de
 göstergeler var, her biri ayrı açılıp kapanır.
@@ -98,7 +98,7 @@ göstergeler var, her biri ayrı açılıp kapanır.
 - **Windows'un kendi çubuğunu gizlemek için:** dock'un boş bir yerine sağ tıkla →
   **Windows görev çubuğunu gizle**. Dock kapanınca Windows çubuğu geri gelir.
 - **Ayarlar:** aynı menüden **Ayarlar…**. Dock'un görünümü, temalar, widget'ların
-  yeri, göstergeler ve Dynamic Island, hava durumu şehri, takvim abonelikleri ve
+  yeri, göstergeler ve ada, hava durumu şehri, takvim abonelikleri ve
   dil burada.
 - **Takvim:** Ayarlar → Saat ve takvim → Google Takvim'in "gizli iCal adresi"ni
   yapıştır. Adres gizlidir, kimseyle paylaşma.
