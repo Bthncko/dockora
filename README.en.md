@@ -42,7 +42,8 @@ Built with Tauri 2 (Rust) + React + TypeScript. Free and open source (MIT).
   or automatic colors, themes you can share and profiles that switch on their own
 - **Auto-updates** – signed updates installed automatically
 - **Lightweight & private** – no telemetry, no server, settings stay on your PC
-- **Two languages** – English and Turkish (see [Languages](#languages))
+- **Eight languages** – English, Turkish, Chinese, Japanese, Russian, Korean, Spanish
+  and German (see [Languages](#languages))
 
 ## Dynamic Island
 
@@ -80,7 +81,7 @@ keyboard layout, screenshots and USB, each with its own switch.
 
 ## Customization
 
-- **Dock styles:** Strip, Floating, Island, Minimal and macOS. Height, distance
+- **Dock styles:** Strip, Floating, Island, Minimal and Classic Dock. Height, distance
   from the edge, width, icon size, magnification, background (glass, solid,
   gradient, wallpaper color), border, shadow and custom CSS.
 - **Widgets:** every widget has its own look (icon, text, color, size) and its own
@@ -113,6 +114,9 @@ keyboard layout, screenshots and USB, each with its own switch.
 
 ## First steps
 
+- **First-run guide:** on a new install you pick the language, theme, dock style,
+  island and indicators in five short steps. Choices show on the dock right away and
+  you can skip it. Reopen it under **Settings → General → Open the guide again**.
 - **Hide the Windows taskbar:** right-click an empty spot on the dock →
   **Hide the Windows taskbar**. The Windows taskbar comes back when the dock closes.
 - **Settings:** same menu → **Settings…**. The dock's look, themes, widget
@@ -123,19 +127,19 @@ keyboard layout, screenshots and USB, each with its own switch.
 
 ## Languages
 
-| Language         | Status      |
-| ---------------- | ----------- |
-| English          | ✅ Complete |
-| Türkçe (Turkish) | ✅ Complete |
+Dockora comes in 8 languages: English, Türkçe, 中文 (Simplified), 日本語, Русский,
+한국어, Español and Deutsch. Translations other than English and Turkish have not been
+reviewed by a native speaker yet; please open an issue if something reads wrong.
 
-The language follows your Windows display language by default (Turkish on a Turkish
-Windows, English otherwise). Change it any time in **Settings → General → Language**;
+The language follows your Windows display language by default and falls back to English
+if that language is not on the list. Change it any time in **Settings → General → Language**;
 the dock, its panels, the tray menu and notifications switch immediately.
 
-Want to add a language? The UI texts live in two places:
-[`src/locales/en.ts`](src/locales/en.ts) (the dock and settings; Turkish is the source
-text, each entry maps it to a translation) and [`src-tauri/src/i18n.rs`](src-tauri/src/i18n.rs)
-(tray menu, right-click menus and notification cards). Pull requests are welcome.
+Want to fix a translation? The UI texts live in two places:
+[`src/locales/`](src/locales/) (the dock and settings; Turkish is the source text, each
+entry maps it to a translation) and [`src-tauri/src/i18n/`](src-tauri/src/i18n/) (tray
+menu, right-click menus and notifications). `npm run i18n:missing all` lists missing
+texts. Pull requests are welcome.
 
 ## Updates
 
@@ -185,7 +189,8 @@ The only outbound connections are:
   Code logs; message text is never stored or sent. Remove the widget and none of
   this happens.
 - **Notifications:** with dock-style notifications on, Windows notifications are
-  shown in the dock's own cards; their content never leaves your PC.
+  shown in the dock's own cards; their content never leaves your PC. No cards appear
+  while Windows do not disturb is on, and incoming calls use Windows' own notification.
 - **Clipboard history and shelf** (island, optional): kept only on this computer and
   never sent anywhere. Content copied from password managers is never saved.
 - **Signed updates:** the dock only installs releases signed with this repo's key.

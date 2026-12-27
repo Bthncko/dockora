@@ -60,7 +60,7 @@ göstergeler var, her biri ayrı açılıp kapanır.
 
 ## Özelleştirme
 
-- **Dock stilleri:** Şerit, Yüzen, Ada, Minimal ve macOS. Yükseklik, kenara
+- **Dock stilleri:** Şerit, Yüzen, Ada, Minimal ve Klasik Dock. Yükseklik, kenara
   uzaklık, genişlik, simge boyutu, büyütme efekti, zemin (cam, düz renk, renk
   geçişi, duvar kâğıdı rengi), kenarlık, gölge ve özel CSS.
 - **Araçlar:** her aracın kendi görünümü (simge, yazı, renk, boyut) ve araca özel
@@ -92,6 +92,9 @@ göstergeler var, her biri ayrı açılıp kapanır.
 
 ## İlk ayarlar
 
+- **İlk açılış rehberi:** yeni kurulumda dili, temayı, dock biçimini, adayı ve
+  göstergeleri beş kısa adımda seçersin; seçimler dock'ta hemen görünür, istersen
+  atlarsın. Sonradan **Ayarlar → Genel → Rehberi yeniden aç**.
 - **Windows'un kendi çubuğunu gizlemek için:** dock'un boş bir yerine sağ tıkla →
   **Windows görev çubuğunu gizle**. Dock kapanınca Windows çubuğu geri gelir.
 - **Ayarlar:** aynı menüden **Ayarlar…**. Dock'un görünümü, temalar, widget'ların
@@ -102,19 +105,19 @@ göstergeler var, her biri ayrı açılıp kapanır.
 
 ## Diller
 
-| Dil                 | Durum  |
-| ------------------- | ------ |
-| Türkçe              | ✅ Tam |
-| English (İngilizce) | ✅ Tam |
+Dockora 8 dilde kullanılabilir: Türkçe, English, 中文 (basitleştirilmiş), 日本語,
+Русский, 한국어, Español ve Deutsch. Türkçe ve İngilizce dışındaki çevirileri o dili
+anadili olarak konuşan biri henüz gözden geçirmedi; bir hata görürsen issue aç.
 
-Dil varsayılan olarak Windows'un görüntüleme dilini izler (Türkçe Windows'ta Türkçe,
-diğerlerinde İngilizce). **Ayarlar → Genel → Dil** bölümünden istediğin zaman
+Dil varsayılan olarak Windows'un görüntüleme dilini izler; o dil listede yoksa
+İngilizce kullanılır. **Ayarlar → Genel → Dil** bölümünden istediğin zaman
 değiştirebilirsin; dock, panelleri, tepsi menüsü ve bildirimler hemen yeni dile geçer.
 
-Yeni bir dil eklemek istersen arayüz metinleri iki yerde: dock ve ayarlar için
-[`src/locales/en.ts`](src/locales/en.ts) (kaynak metin Türkçe, her satır bir çeviriye
-eşlenir), tepsi menüsü / sağ tık menüleri / bildirim kartları için
-[`src-tauri/src/i18n.rs`](src-tauri/src/i18n.rs). Katkılar açık.
+Bir çeviriyi düzeltmek istersen arayüz metinleri iki yerde: dock ve ayarlar için
+[`src/locales/`](src/locales/) (kaynak metin Türkçe, her satır bir çeviriye eşlenir),
+tepsi menüsü / sağ tık menüleri / bildirimler için
+[`src-tauri/src/i18n/`](src-tauri/src/i18n/). `npm run i18n:missing all` eksik metinleri
+listeler. Katkılar açık.
 
 ## Güncellemeler
 
@@ -166,7 +169,8 @@ klasöründe durur. Dışarıya yalnızca şu bağlantılar yapılır:
   mesaj metinleri saklanmaz ve hiçbir yere gönderilmez. Widget'ı kaldırınca hiçbiri
   yapılmaz.
 - **Bildirimler:** "Bildirimler dock tarzında" açıkken Windows bildirimleri dock'un
-  kendi kartlarında gösterilir; içerikleri bilgisayardan çıkmaz.
+  kendi kartlarında gösterilir; içerikleri bilgisayardan çıkmaz. Windows'ta rahatsız
+  etmeyin açıkken kart çıkmaz; gelen aramaları Windows'un kendi bildirimi gösterir.
 - **Pano geçmişi ve raf** (adada, isteğe bağlı): yalnızca bu bilgisayarda tutulur,
   hiçbir yere gönderilmez. Parola yöneticilerinden kopyalananlar kaydedilmez.
 - **Güncellemeler imzalıdır:** dock yalnızca bu deponun imza anahtarıyla imzalanmış
@@ -197,10 +201,10 @@ cd src-tauri && cargo clippy && cargo test
 ### Yeni sürüm çıkarmak
 
 ```sh
-npm run release 0.5.0
+npm run release 0.6.0
 ```
 
-Sürüm numarasını her yerde değiştirir, commit'ler, `v0.5.0` etiketini gönderir.
+Sürüm numarasını her yerde değiştirir, commit'ler, `v0.6.0` etiketini gönderir.
 GitHub Actions ([release.yml](.github/workflows/release.yml)) kurulum dosyasını
 derleyip imzalar ve Releases'e koyar (~15 dk); kurulu dock'lar `latest.json`
 üzerinden kendini günceller.
