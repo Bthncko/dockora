@@ -9,6 +9,9 @@
 //! - "TaskbarCreated" yayını uygulamalara simgelerini yeniden ekletir.
 //! - Her şey Explorer'ın çubuğuna da iletilir: Windows'un durumu (bildirim
 //!   balonları, Win+B taşması, dock kapanınca simgeler) aynen sürer.
+//! - `ITaskbarList::HrInit`, ilk bulduğu `Shell_TrayWnd`'ın `TaskbandHWND`
+//!   özelliğini okur; yoksa `E_NOTIMPL` döner ve bunu beklemeyen uygulamalar
+//!   (OMEN Gaming Hub) açılışta takılır. Explorer'ınkini aynalarız.
 //! - Tıklama, uygulamanın geri çağırma iletisiyle gönderilir (sürüm 4 ise
 //!   wParam = imleç, lParam = ileti | uID << 16; değilse wParam = uID).
 //!
@@ -21,21 +24,22 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
-use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows::Win32::Foundation::{HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
     AllowSetForegroundWindow, CS_DBLCLKS, CreateWindowExW, DefWindowProcW, DestroyWindow,
-    DispatchMessageW, FindWindowExW, FindWindowW, GetCursorPos, GetMessageW,
+    DispatchMessageW, FindWindowExW, FindWindowW, GetCursorPos, GetMessageW, GetPropW,
     GetWindowThreadProcessId, HICON, HWND_TOPMOST, IsWindow, KillTimer, MSG, PostMessageW,
-    PostQuitMessage, RegisterClassW, RegisterWindowMessageW, SMTO_ABORTIFHUNG, SMTO_NORMAL,
-    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SendMessageTimeoutW, SendNotifyMessageW,
-    SetTimer, SetWindowPos, TranslateMessage, WINDOW_EX_STYLE, WM_ACTIVATEAPP, WM_CLOSE,
-    WM_COMMAND, WM_CONTEXTMENU, WM_COPYDATA, WM_DESTROY, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN,
-    WM_LBUTTONUP, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_TIMER, WM_USER, WNDCLASSW, WS_CHILD,
-    WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+    PostQuitMessage, RegisterClassW, RegisterWindowMessageW, RemovePropW, SMTO_ABORTIFHUNG,
+    SMTO_NORMAL, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SendMessageTimeoutW,
+    SendNotifyMessageW, SetPropW, SetTimer, SetWindowPos, TranslateMessage, WINDOW_EX_STYLE,
+    WM_ACTIVATEAPP, WM_CLOSE, WM_COMMAND, WM_CONTEXTMENU, WM_COPYDATA, WM_DESTROY,
+    WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_TIMER,
+    WM_USER, WNDCLASSW, WS_CHILD, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_EX_TOOLWINDOW,
+    WS_EX_TOPMOST, WS_POPUP,
 };
-use windows::core::{GUID, w};
+use windows::core::{GUID, PCWSTR, w};
 
 use super::{is_own_window, placement};
 
@@ -347,6 +351,7 @@ fn run() {
             h.rect = Some(r);
             h.explorer = explorer_tray().map_or(0, |e| e.0 as isize);
         });
+        mirror_taskband(tray);
         make_topmost(tray);
         SetTimer(Some(tray), TIMER_WATCH, WATCH_MS, None);
         broadcast();
@@ -378,6 +383,29 @@ pub(super) fn explorer_tray() -> Option<HWND> {
             return Some(found);
         }
         after = Some(found);
+    }
+}
+
+/// Explorer'ın `TaskbandHWND` özelliğini bizim pencereye aynalar (`ITaskbarList`
+/// kullanan uygulamalar asıl çubuğa ulaşsın). Explorer yeniden başlayınca değer
+/// değişir ya da bir süre olmaz; `watch` günceller.
+fn mirror_taskband(tray: HWND) {
+    const NAME: PCWSTR = w!("TaskbandHWND");
+    let explorer = with(|h| h.explorer);
+    unsafe {
+        let real = if explorer == 0 {
+            HANDLE::default()
+        } else {
+            GetPropW(hwnd(explorer), NAME)
+        };
+        if real == GetPropW(tray, NAME) {
+            return;
+        }
+        if real.is_invalid() {
+            let _ = RemovePropW(tray, NAME);
+        } else if let Err(e) = SetPropW(tray, NAME, Some(real)) {
+            eprintln!("[tray] TaskbandHWND aynalanamadı: {e}");
+        }
     }
 }
 
@@ -464,7 +492,10 @@ unsafe extern "system" fn wndproc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             LRESULT(0)
         }
         WM_DESTROY => {
-            unsafe { PostQuitMessage(0) };
+            unsafe {
+                let _ = RemovePropW(h, w!("TaskbandHWND"));
+                PostQuitMessage(0);
+            }
             LRESULT(0)
         }
         _ if Some(&msg) == TASKBAR_CREATED.get() => {
@@ -678,6 +709,7 @@ fn watch(tray: HWND) {
         // Bu arada Explorer'a eklenmiş simgeler.
         unsafe { SetTimer(Some(tray), TIMER_PROBE, PROBE_MS, None) };
     }
+    mirror_taskband(tray);
     let (emit, rect_changed) = with(|h| {
         h.ticks = h.ticks.wrapping_add(1);
         // ~2 sn'de bir: kapanmış uygulamaların simgeleri, dock şeridi.
