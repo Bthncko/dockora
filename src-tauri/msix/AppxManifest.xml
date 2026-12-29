@@ -4,7 +4,7 @@
     {{IDENTITY_NAME}}  Partner Center → Ürün kimliği → Package/Identity/Name
     {{PUBLISHER}}      Partner Center → Package/Identity/Publisher (CN=...)
     {{PUBLISHER_DISPLAY_NAME}}  Partner Center → Yayıncı görünen adı
-    {{VERSION}}        tauri.conf.json sürümü + ".0" (Store son basamağı 0 ister)
+    {{VERSION}}        tauri.conf.json sürümünden türetilir (0.6.0 → 1.6.0.0)
   Gerekçeler: docs/store/MSIX.md
 -->
 <Package
@@ -34,12 +34,18 @@
   </Properties>
 
   <Dependencies>
-    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.22000.0" MaxVersionTested="10.0.26100.0" />
   </Dependencies>
 
   <Resources>
     <Resource Language="tr-TR" />
     <Resource Language="en-US" />
+    <Resource Language="zh-CN" />
+    <Resource Language="ja-JP" />
+    <Resource Language="ru-RU" />
+    <Resource Language="ko-KR" />
+    <Resource Language="es-ES" />
+    <Resource Language="de-DE" />
   </Resources>
 
   <Applications>

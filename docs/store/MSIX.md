@@ -20,13 +20,15 @@ Betik sırasıyla:
    Store paketi kendisi imzalar. Yerel kurulum imza ister; bu betik kurmaz.
 
 Gerekli: Windows SDK 10.0.26100 (`makeappx.exe`; başka yerdeyse `MAKEAPPX` ortam
-değişkeni). Sürüm `tauri.conf.json`'dan gelir, sonuna `.0` eklenir (Store son basamağı 0 ister).
+değişkeni). Paket sürümü `tauri.conf.json`'dan türetilir: ilk basamağa 1, sona `.0` eklenir
+(0.6.0 → 1.6.0.0). Store ilk basamakta 0'ı kabul etmez ve son basamağı 0 ister; uygulamanın
+kendi sürümü değişmez. Bu kaydırma kalıcıdır, kaldırılırsa paket sürümü geriye gider.
 
 Normal (GitHub/NSIS) derleme `cargo build`/`tauri build` ile aynen kalır (`default = ["direct"]`).
 
 ## Partner Center'dan gelecek değerler
 
-`src-tauri/msix/store.config.json` (şimdilik yer tutucu; yer tutucuyla paket Store'a yüklenemez):
+`src-tauri/msix/store.config.json` (2026-12-29'da gerçek değerlerle dolduruldu, Store ID 9N5QV4MRV0H0):
 
 | Alan                   | Partner Center'da nerede                               |
 | ---------------------- | ------------------------------------------------------ |
@@ -82,17 +84,20 @@ kapatıldı. Bu, `unvirtualizedResources` kısıtlı yeteneğini gerektirir.
 | `userNotificationListener`         | Bildirim kartları Windows bildirimlerini okur (ilk kullanımda Windows izin ister).                                                                                                                                                 |
 
 Gerekmeyenler: cihaz yetenekleri (bluetooth, radios, wiFiControl…) — uygulama tam güvenle
-çalıştığından Win32/WinRT API'leri paket kimliğiyle kısıtlanmaz (**paketli çalıştırılarak
-doğrulanmadı**, kurulum yapılmadı). `allowElevation` kullanılmıyor.
+çalıştığından Win32/WinRT API'leri paket kimliğiyle kısıtlanmaz (Wi-Fi, Bluetooth ve ses araçları paketli
+çalışırken görünür; düğmeleri tek tek denenmedi). `allowElevation` kullanılmıyor.
 
 ## Doğrulananlar / doğrulanmayanlar
 
 - `makeappx pack` hatasız bitiyor ve manifest şemasını geçiriyor (makeappx şemayı denetler).
-- Kurulum, çalıştırma, `StartupTask` davranışı, bildirim dinleyici izni, sanallaştırmanın
-  gerçekten kapandığı **denenmedi** (imza ve kurulum gerektirir). Store'a ilk yüklemeden
-  önce imzalı bir test paketiyle (geliştirici sertifikasıyla, ayrı bir makinede) denenmeli.
+- 2026-12-29, bu makinede (geliştirici modu, `Add-AppxPackage -Register`): kurulum ve açılış,
+  paket kimliği, ortak ayar dosyası, bildirim dinleyici izni ve kart, `StartupTask` açma/kapama,
+  yazmaların sanallaştırılmaması, çalışırken kaldırınca görev çubuğunun ve bildirim
+  ayarlarının geri gelmesi doğrulandı. Denenmedi: başka bilgisayar, temiz kullanıcı,
+  Store'dan inen imzalı paket.
 - Windows App Certification Kit (`appcert.exe`) makinede var, ama paketi kurarak çalıştırdığı
   için çalıştırılmadı. Yükleme öncesi test makinesinde `appcert.exe test -appxpackagepath …`.
-- WebView2 çalışma zamanı pakette yok (Windows 11'de hazır gelir; Windows 10'da Edge ile).
+- WebView2 çalışma zamanı pakette yok (Windows 11'de hazır gelir). Paket yalnız Windows 11'e kurulur
+  (`MinVersion` 10.0.22000.0; Windows 10'da hiç denenmedi).
 - Store sürümü ile NSIS sürümü aynı bilgisayarda birlikte kurulursa aynı ayar dosyasını
   paylaşır ve iki dock birden açılabilir; birlikte kurulması önerilmez.

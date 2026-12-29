@@ -45,11 +45,15 @@ if (/PLACEHOLDER|0{8}-0{4}-0{4}-0{4}-0{12}/.test(JSON.stringify(store))) {
   );
 }
 
-// Sürüm: tauri.conf.json (a.b.c) → a.b.c.0 (Store son basamağı 0 olmalı).
+// Paket sürümü: tauri.conf.json (a.b.c) → (a+1).b.c.0. Store ilk basamakta 0, son basamakta
+// 0'dan başkasını kabul etmez; uygulamanın kendi sürümü değişmez (0.6.0 → paket 1.6.0.0).
+// Kaydırma kalıcıdır: 1.0.0'da kaldırılırsa paket sürümü geriye gider ve Store reddeder.
 const tauriConf = JSON.parse(readFileSync(join(tauriDir, "tauri.conf.json"), "utf8"));
 if (!/^\d+\.\d+\.\d+$/.test(tauriConf.version))
   throw new Error(`Beklenmeyen sürüm: ${tauriConf.version}`);
-const version = `${tauriConf.version}.0`;
+const [major, minor, patch] = tauriConf.version.split(".").map(Number);
+const version = `${major + 1}.${minor}.${patch}.0`;
+console.log(`Uygulama sürümü ${tauriConf.version}, paket sürümü ${version}`);
 
 const run = (cmd, argv, env = {}) =>
   execFileSync(cmd, argv, {

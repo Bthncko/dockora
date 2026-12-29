@@ -24,7 +24,7 @@ Al cerrar el dock, la barra de tareas de Windows vuelve sola. Para ocultar la ba
 ## Características
 
 1. Dock de aspecto cristalino que sustituye la barra de tareas de Windows, con las aplicaciones abiertas en una sola barra
-2. Cinco estilos de dock: franja, flotante, isla, minimalista y con efecto de ampliación; se ajustan la altura, los márgenes, el tamaño de los iconos, la ampliación, el fondo, el borde, la sombra y el CSS propio
+2. Cinco estilos de dock: franja, flotante, isla, minimalista y con efecto de ampliación; ajusta altura, márgenes, tamaño de iconos, ampliación, fondo, borde, sombra y CSS propio
 3. Editor en vivo: arrastra los widgets en la vista previa del dock; «Probar en pantalla» muestra el cambio en el dock real durante 10 segundos
 4. 6 temas ya preparados; guarda el tuyo y compártelo como archivo
 5. Perfiles: el aspecto cambia solo al jugar, al presentar, a ciertas horas o con las aplicaciones que elijas abiertas

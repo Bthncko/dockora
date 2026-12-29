@@ -1,6 +1,6 @@
 {
-  "_not": "Bu değerler Partner Center'dan gelir (Ürün yönetimi → Ürün kimliği). Şimdilik yer tutucu; gerçek değerlerle değiştir.",
-  "identityName": "PLACEHOLDER.Dockora",
-  "publisher": "CN=00000000-0000-0000-0000-000000000000",
-  "publisherDisplayName": "PLACEHOLDER Publisher"
+  "_not": "Partner Center'dan alındı (Ürün yönetimi → Ürün kimliği, 2026-12-29). Paketteki kimlik bunlarla birebir aynı olmalı.",
+  "identityName": "Raylie.Dockora",
+  "publisher": "CN=D1C589BD-1F84-41F7-85D3-02A494A58317",
+  "publisherDisplayName": "Raylie"
 }
