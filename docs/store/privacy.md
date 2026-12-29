@@ -5,7 +5,7 @@ URL'si" alanı için örneğin `https://github.com/Bthncko/dockora/blob/main/doc
 This document can be published as a public GitHub page and used as the Store "privacy
 policy URL".
 
-Son güncelleme / Last updated: 2026-12-21 · Sürüm / Version: 0.5.x
+Son güncelleme / Last updated: 2026-12-29 · Sürüm / Version: 0.6.x
 
 - [Türkçe](#türkçe)
 - [English](#english)
@@ -42,7 +42,8 @@ Dockora bu hizmetlere kimlik, e-posta ya da cihaz tanımlayıcı göndermez.
 
 ### Yalnızca cihazda kalanlar
 
-- **Ayarlar, temalar, profiller:** `%APPDATA%\com.proxd.akillidock` klasöründe.
+- **Ayarlar, temalar, profiller:** `%APPDATA%\com.proxd.akillidock` klasöründe (Store
+  sürümünde Windows bu dosyaları uygulamanın kendi paket klasöründe tutar).
 - **Pano geçmişi** (ekranın üstündeki "ada"da, isteğe bağlı, varsayılan **kapalı**):
   son 20 öğe bellekte tutulur; hiçbir yere gönderilmez, günlüğe yazılmaz. Parola
   yöneticilerinin "kaydetme" diye işaretlediği içerik hiç alınmaz. "Diske kaydet" ayrıca
@@ -78,7 +79,7 @@ işlemi yoktur. Verini satmaz, kimseyle paylaşmaz, reklam göstermez.
 ### Silme
 
 Dockora'yı kaldırdığında program silinir. Ayarlar klasörünü (`%APPDATA%\com.proxd.akillidock`)
-elle silersen tüm yerel veri gider. Sunucuda tutulan senin verin olmadığı için silinecek
+elle silersen tüm yerel veri gider. Store sürümünde bu dosyaları kaldırma sırasında Windows siler. Sunucuda tutulan senin verin olmadığı için silinecek
 uzak veri yoktur.
 
 ### Değişiklikler ve iletişim
@@ -118,7 +119,8 @@ identity, e-mail address or device identifier to them.
 
 ### What stays on the device
 
-- **Settings, themes, profiles:** in `%APPDATA%\com.proxd.akillidock`.
+- **Settings, themes, profiles:** in `%APPDATA%\com.proxd.akillidock` (in the Store build
+  Windows keeps these files in the app's own package folder).
 - **Clipboard history** (in the top "island", optional, default **off**): the last 20 items
   are kept in memory; never sent anywhere or logged. Content flagged by password managers
   as "do not record" is never captured. If you separately enable "keep on disk" it is
@@ -154,7 +156,8 @@ under 13. Your data is not sold or shared, and there are no ads.
 ### Deletion
 
 Uninstalling removes the program. Deleting the settings folder
-(`%APPDATA%\com.proxd.akillidock`) removes all local data. There is no remote data of yours
+(`%APPDATA%\com.proxd.akillidock`) removes all local data. For the Store build Windows
+removes these files during uninstall. There is no remote data of yours
 to delete.
 
 ### Changes and contact

@@ -96,7 +96,8 @@ impl Default for Config {
             hide_windows_taskbar: false,
             minimize_to_dock: true,
             auto_update: true,
-            own_notifications: true,
+            // Store sürümü Windows'un kutucuklarını kapatamaz: açık gelirse her bildirim çift çıkardı.
+            own_notifications: cfg!(not(feature = "store")),
             notify_position: NotifyPosition::default(),
             flyouts: FlyoutsConfig::default(),
             language: "auto".into(),

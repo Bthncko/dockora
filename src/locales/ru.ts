@@ -955,6 +955,8 @@ const dict: Record<string, string> = {
   "Bildirimler dock tarzında": "Уведомления в стиле дока",
   "Uygulama bildirimleri sade kartlarla çıkar (yeri aşağıdan seçilir); Windows'un kutucukları kapanır, bildirimler bildirim merkezinde kalır. Kapatınca (ya da dock kapanınca) Windows'unkiler geri gelir.":
     "Уведомления приложений появляются как простые карточки (место выбираете ниже); собственные всплывающие окна Windows отключаются, а уведомления остаются в центре уведомлений. При выключении (или выходе из дока) стандартные возвращаются.",
+  "Uygulama bildirimleri sade kartlarla da çıkar (yeri aşağıdan seçilir). Windows kendi kutucuğunu göstermeye devam eder; çift görmemek için Windows Ayarları → Sistem → Bildirimler'de o uygulamanın yalnızca kutucuğunu kapat, kart yine çıkar.":
+    "Уведомления приложений появляются и как простые карточки (место выбираете ниже). Windows по-прежнему показывает своё всплывающее окно; чтобы не видеть оба, откройте Параметры Windows → Система → Уведомления и отключите у нужного приложения только баннер. Карточка всё равно появится.",
   "Örnek bir bildirim kartı gösterir (seçili sesle)":
     "Показывает пример карточки уведомления (с выбранным звуком)",
   Dene: "Проверить",

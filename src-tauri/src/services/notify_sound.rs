@@ -91,6 +91,9 @@ pub fn is_ours() -> bool {
 
 /// Sesi seç: beş bildirim olayına yazar. `WINDOWS`: Windows'un kendi sesleri.
 pub fn set(id: &str) -> Result<(), String> {
+    if !super::notifications::WINDOWS_SETTINGS {
+        return Err("Store sürümünde bildirim sesi Windows ayarlarından seçilir.".into());
+    }
     let fail = |e: windows::core::Error| format!("Ses ayarlanamadı: {}", e.message());
     if id == WINDOWS {
         for event in EVENTS {

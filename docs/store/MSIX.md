@@ -50,38 +50,33 @@ gerekmez").
 | ----------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Açılışta başlat         | `HKCU\…\Run` paketli uygulamada işe yaramaz                                            | Manifestte `windows.startupTask` (`TaskId=DockoraStartup`), kodda `win/startup_task.rs` (`StartupTask` API'si). Kullanıcı Windows Ayarları → Başlangıç'tan kapatırsa uygulama yeniden açamaz (Windows kuralı); hata mesajı bunu söyler. |
 | Otomatik güncelleme     | Store güncelleyecek; kendi güncelleyicimiz kurulum dizinine yazamaz                    | Store derlemesinde eklenti yok, denetim yok, ayarlarda bölüm gizli.                                                                                                                                                                     |
-| Kayıt defteri yazmaları | MSIX, HKCU yazmalarını paketin özel kopyasına yönlendirir; Explorer görmez             | `desktop6:RegistryWriteVirtualization = disabled` + `unvirtualizedResources` (aşağıda).                                                                                                                                                 |
-| Dosya yazmaları         | `%APPDATA%`/`%LOCALAPPDATA%` yazmaları yönlendirilir; kabuk görmez, kaldırınca silinir | `desktop6:FileSystemWriteVirtualization = disabled`. Ayar dosyası NSIS sürümüyle aynı yerde (`%APPDATA%\com.proxd.akillidock`) kalır.                                                                                                   |
+| Kayıt defteri yazmaları | MSIX, HKCU yazmalarını paketin özel kopyasına yönlendirir; Explorer görmez             | Store derlemesi Windows'un bildirim ayarlarına hiç yazmaz (`notifications::WINDOWS_SETTINGS`): dock kartları kapalı gelir, açılırsa Windows'un kutucuğu da çıkar; bildirim sesi seçimi gizli.                                           |
+| Dosya yazmaları         | `%APPDATA%`/`%LOCALAPPDATA%` yazmaları yönlendirilir; kabuk görmez, kaldırınca silinir | Sorun değil: ayar, durum ve önbellek dosyalarını yalnız uygulama okur.                                                                                                                                                                  |
 | Kendi exe yolu          | —                                                                                      | Kod `current_exe` kullanmıyor; yalnız eski Run eklentisi kullanıyordu (store'da yok).                                                                                                                                                   |
 | Kurulum klasörüne yazma | Paket klasörü salt okunur                                                              | Kod oraya yazmıyor (ayarlar/günlükler AppData'da).                                                                                                                                                                                      |
 | Yönetici izni           | —                                                                                      | Hiçbir yerde istenmiyor (`asInvoker`).                                                                                                                                                                                                  |
 
-### Dock'un yazdığı kayıt defteri / dosya yolları (hepsi gerçek konumda olmalı)
+### `unvirtualizedResources` neden yok
 
-- `HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\<AUMID>`
-  (`ShowBanner`, `SoundFile`): "Bildirimler dock tarzında" Windows'un kutucuklarını bu
-  anahtarla kapatır; Windows (kabuk) okur. `services/notifications.rs`
-- `HKCU\AppEvents\Schemes\Apps\.Default\Notification.*\.Current` + wav dosyaları
-  `%LOCALAPPDATA%\AkilliDock\Sounds`: bildirim sesi, Windows sesi çalarken okur.
+İlk gönderim (2026-12-29) bu izin yüzünden reddedildi (politika 10.6.3). Microsoft'un belgesi izni
+yalnızca kendisinin ve ortaklarının yayımladığı belirli oyunlar için tanımlıyor. İzin iki özellik için
+istenmişti:
+
+- `HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\<AUMID>` (`ShowBanner`,
+  `SoundFile`): dock kartı çıkarken Windows'un kutucuğunu kapatmak. `services/notifications.rs`
+- `HKCU\AppEvents\Schemes\Apps\.Default\Notification.*\.Current`: bildirim sesi.
   `services/notify_sound.rs`
-- `%APPDATA%\Microsoft\Windows\Recent\CustomDestinations\*.customDestinations-ms`: jump list
-  (okuma). `services/jumplist.rs`
-- `%APPDATA%\com.proxd.akillidock\` (ayarlar, `taskbar-state.json`, `flyout.log`, panolar):
-  çökmeden sonra görev çubuğunu geri getiren durum dosyası `scripts/restore-taskbar.ps1` ile
-  de okunur → yönlendirilmemeli.
-- Görev çubuğunu gizleme kayıt defteri kullanmaz (pencere mesajları + `SHAppBarMessage`).
 
-Sanallaştırma yüzünden Explorer'ın görmeyeceği yazmalar olduğu için iki sanallaştırma da
-kapatıldı. Bu, `unvirtualizedResources` kısıtlı yeteneğini gerektirir.
+GitHub sürümünde ikisi de çalışır. İzin yeniden istenecekse tamamı yerine yalnızca ilk anahtar
+istenmeli (`virtualization:RegistryWriteVirtualization` / `ExcludedKeys`, Windows 11).
 
 ## Yetenekler ve Store inceleme gerekçeleri
 
-| Yetenek                            | Neden                                                                                                                                                                                                                              |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `runFullTrust` (kısıtlı)           | Masaüstü (Win32/Tauri) uygulaması; AppBar (görev çubuğu yerine geçme), `SetWinEventHook`, diğer pencerelerin listesi/önizlemesi, Win32 ses/pil/ağ API'leri. UWP kutusunda yapılamaz.                                               |
-| `unvirtualizedResources` (kısıtlı) | Windows'un kendi bildirim kutucuğu ve bildirim sesi ayarlarını (HKCU) ve kabuğun okuduğu dosyaları değiştirir (yukarıdaki liste); yönlendirilirse özellik çalışmaz. Kullanıcı kapatınca (ya da çıkışta) ayarlar eski haline döner. |
-| `internetClient`                   | Hava durumu (open-meteo), şarkı sözleri, takvim ICS aboneliği, Spotify.                                                                                                                                                            |
-| `userNotificationListener`         | Bildirim kartları Windows bildirimlerini okur (ilk kullanımda Windows izin ister).                                                                                                                                                 |
+| Yetenek                    | Neden                                                                                                                                                                                |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `runFullTrust` (kısıtlı)   | Masaüstü (Win32/Tauri) uygulaması; AppBar (görev çubuğu yerine geçme), `SetWinEventHook`, diğer pencerelerin listesi/önizlemesi, Win32 ses/pil/ağ API'leri. UWP kutusunda yapılamaz. |
+| `internetClient`           | Hava durumu (open-meteo), şarkı sözleri, takvim ICS aboneliği, Spotify.                                                                                                              |
+| `userNotificationListener` | Bildirim kartları Windows bildirimlerini okur (ilk kullanımda Windows izin ister).                                                                                                   |
 
 Gerekmeyenler: cihaz yetenekleri (bluetooth, radios, wiFiControl…) — uygulama tam güvenle
 çalıştığından Win32/WinRT API'leri paket kimliğiyle kısıtlanmaz (Wi-Fi, Bluetooth ve ses araçları paketli
@@ -90,10 +85,13 @@ Gerekmeyenler: cihaz yetenekleri (bluetooth, radios, wiFiControl…) — uygulam
 ## Doğrulananlar / doğrulanmayanlar
 
 - `makeappx pack` hatasız bitiyor ve manifest şemasını geçiriyor (makeappx şemayı denetler).
-- 2026-12-29, bu makinede (geliştirici modu, `Add-AppxPackage -Register`): kurulum ve açılış,
-  paket kimliği, ortak ayar dosyası, bildirim dinleyici izni ve kart, `StartupTask` açma/kapama,
-  yazmaların sanallaştırılmaması, çalışırken kaldırınca görev çubuğunun ve bildirim
-  ayarlarının geri gelmesi doğrulandı. Denenmedi: başka bilgisayar, temiz kullanıcı,
+- 2026-12-29, bu makinede (geliştirici modu, `Add-AppxPackage -Register`, izinsiz paket 1.6.1.0):
+  kurulum ve açılış, paket kimliği, ayarı olmayan hesapta ilk açılış (dosyalar paketin
+  `LocalCache` klasöründe), bildirim kartı (Windows'un kutucuğuyla birlikte), Windows'un bildirim
+  ayarlarına dokunulmaması, paketten başlatılan programın paket kimliği taşımaması ve kendi
+  dosyalarını gerçek konuma yazması, çalışırken kaldırınca görev çubuğunun geri gelmesi
+  doğrulandı. `StartupTask` aynı gün önceki pakette denendi. `%APPDATA%\com.proxd.akillidock`
+  zaten varsa (GitHub sürümü kurulu) Store sürümü oraya yazar. Denenmedi: başka bilgisayar,
   Store'dan inen imzalı paket.
 - Windows App Certification Kit (`appcert.exe`) makinede var, ama paketi kurarak çalıştırdığı
   için çalıştırılmadı. Yükleme öncesi test makinesinde `appcert.exe test -appxpackagepath …`.

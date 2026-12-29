@@ -919,6 +919,8 @@ const dict: Record<string, string> = {
   "Bildirimler dock tarzında": "Dock 样式通知",
   "Uygulama bildirimleri sade kartlarla çıkar (yeri aşağıdan seçilir); Windows'un kutucukları kapanır, bildirimler bildirim merkezinde kalır. Kapatınca (ya da dock kapanınca) Windows'unkiler geri gelir.":
     "应用通知以简洁的卡片显示（位置在下方选择）；Windows 自带的弹出通知会被关闭，通知保留在通知中心。关闭此项（或退出 Dock）后，Windows 自带的通知会恢复。",
+  "Uygulama bildirimleri sade kartlarla da çıkar (yeri aşağıdan seçilir). Windows kendi kutucuğunu göstermeye devam eder; çift görmemek için Windows Ayarları → Sistem → Bildirimler'de o uygulamanın yalnızca kutucuğunu kapat, kart yine çıkar.":
+    "应用通知也会以简洁的卡片显示（位置在下方选择）。Windows 仍会显示自带的弹出通知；如不想看到两个，请在 Windows 设置 → 系统 → 通知中仅关闭该应用的横幅，卡片仍会显示。",
   "Örnek bir bildirim kartı gösterir (seçili sesle)": "显示示例通知卡片（使用所选提示音）",
   Dene: "试一试",
   "Açılışta başlat": "开机时启动",

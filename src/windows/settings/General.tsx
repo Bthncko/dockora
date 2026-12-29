@@ -93,9 +93,15 @@ export function General({ config }: { config: Config }) {
         </Row>
         <Row
           label={t("Bildirimler dock tarzında")}
-          hint={t(
-            "Uygulama bildirimleri sade kartlarla çıkar (yeri aşağıdan seçilir); Windows'un kutucukları kapanır, bildirimler bildirim merkezinde kalır. Kapatınca (ya da dock kapanınca) Windows'unkiler geri gelir.",
-          )}
+          hint={
+            update?.store
+              ? t(
+                  "Uygulama bildirimleri sade kartlarla da çıkar (yeri aşağıdan seçilir). Windows kendi kutucuğunu göstermeye devam eder; çift görmemek için Windows Ayarları → Sistem → Bildirimler'de o uygulamanın yalnızca kutucuğunu kapat, kart yine çıkar.",
+                )
+              : t(
+                  "Uygulama bildirimleri sade kartlarla çıkar (yeri aşağıdan seçilir); Windows'un kutucukları kapanır, bildirimler bildirim merkezinde kalır. Kapatınca (ya da dock kapanınca) Windows'unkiler geri gelir.",
+                )
+          }
         >
           <div className={styles.actions}>
             <button
@@ -134,7 +140,8 @@ export function General({ config }: { config: Config }) {
 
       <NotifyPlacement config={config} />
 
-      <NotificationSound />
+      {/* Store sürümü Windows'un bildirim sesini değiştiremez. */}
+      {update && !update.store && <NotificationSound />}
 
       <h3 className={styles.subTitle}>{t("Güncellemeler")}</h3>
       <Card>

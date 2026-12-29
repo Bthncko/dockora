@@ -8,6 +8,9 @@
 //!   (HKCU\…\Notifications\Settings\<AUMID>). Bildirim merkezi ve ses kalır.
 //!   Önceki değerler diske yazılır; ayar kapanınca ve dock kapanırken geri
 //!   yüklenir (dock çalışmıyorken Windows'un kutucukları görünsün).
+//! - Store sürümü Windows'un ayarlarına yazamaz (`WINDOWS_SETTINGS`): paketin kayıt
+//!   defteri yazmaları özel kopyaya gider, Windows görmez. Orada kart, Windows'un
+//!   kutucuğuyla birlikte çıkar; ses ve kutucuk ayarlarına hiç dokunulmaz.
 //! - Kart yalnızca kutucuğunu bizim kapattığımız uygulamalar için çıkar: ilk kez
 //!   görülen uygulamanın ilk bildirimini Windows gösterir, sonrakileri biz.
 //! - Windows'un kendi sistem bildirimleri (`Windows.SystemToast.*`: düğmeli
@@ -59,6 +62,9 @@ pub const ISLAND_NOTICE: &str = "island://notice";
 
 const SETTINGS_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Notifications\Settings";
 const SHOW_BANNER: &str = "ShowBanner";
+/// Windows'un bildirim ayarlarını değiştirebiliyor muyuz (Store sürümünde hayır:
+/// `unvirtualizedResources` izni verilmedi, docs/store/MSIX.md).
+pub const WINDOWS_SETTINGS: bool = cfg!(not(feature = "store"));
 const SAVED_FILE: &str = "notification-banners.json";
 const SOUND_FILE: &str = "SoundFile";
 const SAVED_SOUNDS_FILE: &str = "notification-sounds.json";
@@ -151,13 +157,17 @@ pub fn spawn(app: &AppHandle, config_dir: PathBuf, enabled: bool) {
         .ok()
         .and_then(|t| serde_json::from_str::<Vec<SeenApp>>(&t).ok())
         .unwrap_or_default();
-    let sounds = std::fs::read_to_string(&sounds_path)
-        .ok()
+    // Store sürümü: kurulu GitHub sürümünün kaydı okunmaz (geri yükleyemeyiz).
+    let read_saved = |path: &PathBuf| {
+        WINDOWS_SETTINGS
+            .then(|| std::fs::read_to_string(path).ok())
+            .flatten()
+    };
+    let sounds = read_saved(&sounds_path)
         .and_then(|t| serde_json::from_str::<HashMap<String, Option<String>>>(&t).ok())
         .unwrap_or_default();
     // Anahtarlar küçük harfle (kayıt defteri ve AUMID'ler büyük/küçük harf duyarsız).
-    let saved = std::fs::read_to_string(&saved_path)
-        .ok()
+    let saved = read_saved(&saved_path)
         .and_then(|t| serde_json::from_str::<HashMap<String, Option<u32>>>(&t).ok())
         .unwrap_or_default()
         .into_iter()
@@ -405,6 +415,12 @@ fn suppress(aumid: &str) -> bool {
         if s.saved.contains_key(&lower) {
             return true;
         }
+        if !WINDOWS_SETTINGS {
+            // Yalnızca "kartı biz de gösteriyoruz" diye bellekte tutulur. Kutucuk Windows'ta
+            // elle kapatılmışsa da kart çıkar: çift bildirimden kurtulmanın yolu bu.
+            s.saved.insert(lower, None);
+            return true;
+        }
         let Ok(key) = CURRENT_USER.create(format!("{SETTINGS_KEY}\\{aumid}")) else {
             return false;
         };
@@ -423,6 +439,10 @@ fn suppress(aumid: &str) -> bool {
 }
 
 fn restore_all() {
+    if !WINDOWS_SETTINGS {
+        with(|s| s.saved.clear());
+        return;
+    }
     restore_sounds();
     with(|s| {
         // Geri yüklenemeyen (ör. erişim hatası) kayıtta kalır, sonra yeniden denenir.
@@ -470,6 +490,10 @@ fn release(aumid: &str) {
         let Some(before) = s.saved.get(&lower).copied() else {
             return;
         };
+        if !WINDOWS_SETTINGS {
+            s.saved.remove(&lower);
+            return;
+        }
         if !restore_banner(&lower, before) {
             s.saved.remove(&lower);
             if s.saved.is_empty() {
@@ -503,7 +527,8 @@ fn persist(s: &State) {
 /// Kartını gösterdiğimiz uygulamanın Windows'taki sesini kapat (sesi biz
 /// çalacağız). Kullanıcı sesi zaten kapattıysa dokunma (o zaman biz de çalmayız).
 fn mute(aumid: &str) {
-    if excluded(aumid)
+    if !WINDOWS_SETTINGS
+        || excluded(aumid)
         || !OWN_SOUND.load(Ordering::Relaxed)
         || !ENABLED.load(Ordering::Relaxed)
         || !WORKING.load(Ordering::Relaxed)
@@ -539,6 +564,9 @@ fn rings(aumid: &str) -> bool {
 }
 
 fn restore_sounds() {
+    if !WINDOWS_SETTINGS {
+        return;
+    }
     with(|s| {
         s.sounds.retain(|aumid, before| {
             let key = CURRENT_USER

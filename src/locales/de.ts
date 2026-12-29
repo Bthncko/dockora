@@ -963,6 +963,8 @@ const dict: Record<string, string> = {
   "Bildirimler dock tarzında": "Benachrichtigungen im Dock-Stil",
   "Uygulama bildirimleri sade kartlarla çıkar (yeri aşağıdan seçilir); Windows'un kutucukları kapanır, bildirimler bildirim merkezinde kalır. Kapatınca (ya da dock kapanınca) Windows'unkiler geri gelir.":
     "App-Benachrichtigungen erscheinen als einfache Karten (den Ort wählst du unten); die Windows-Popups sind aus und Benachrichtigungen bleiben im Benachrichtigungscenter. Beim Ausschalten (oder Beenden des Docks) kommen die von Windows zurück.",
+  "Uygulama bildirimleri sade kartlarla da çıkar (yeri aşağıdan seçilir). Windows kendi kutucuğunu göstermeye devam eder; çift görmemek için Windows Ayarları → Sistem → Bildirimler'de o uygulamanın yalnızca kutucuğunu kapat, kart yine çıkar.":
+    "App-Benachrichtigungen erscheinen zusätzlich als einfache Karten (den Ort wählst du unten). Windows zeigt weiterhin sein eigenes Popup; um nicht beides zu sehen, schalte unter Windows-Einstellungen → System → Benachrichtigungen nur das Banner der jeweiligen App aus. Die Karte erscheint trotzdem.",
   "Örnek bir bildirim kartı gösterir (seçili sesle)":
     "Zeigt eine Beispiel-Benachrichtigungskarte (mit dem gewählten Ton)",
   Dene: "Testen",

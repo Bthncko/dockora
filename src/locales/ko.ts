@@ -941,6 +941,8 @@ const dict: Record<string, string> = {
   "Bildirimler dock tarzında": "독 스타일 알림",
   "Uygulama bildirimleri sade kartlarla çıkar (yeri aşağıdan seçilir); Windows'un kutucukları kapanır, bildirimler bildirim merkezinde kalır. Kapatınca (ya da dock kapanınca) Windows'unkiler geri gelir.":
     "앱 알림이 간단한 카드로 나타나며(위치는 아래에서 선택), Windows 자체 팝업은 꺼지고 알림은 알림 센터에 남습니다. 이 기능을 끄거나 독을 종료하면 Windows 자체 알림이 돌아옵니다.",
+  "Uygulama bildirimleri sade kartlarla da çıkar (yeri aşağıdan seçilir). Windows kendi kutucuğunu göstermeye devam eder; çift görmemek için Windows Ayarları → Sistem → Bildirimler'de o uygulamanın yalnızca kutucuğunu kapat, kart yine çıkar.":
+    "앱 알림이 간단한 카드로도 나타납니다(위치는 아래에서 선택). Windows 자체 팝업도 계속 표시됩니다. 둘 다 보고 싶지 않으면 Windows 설정 → 시스템 → 알림에서 해당 앱의 배너만 끄세요. 카드는 계속 나타납니다.",
   "Örnek bir bildirim kartı gösterir (seçili sesle)":
     "샘플 알림 카드를 표시합니다 (선택한 소리 포함)",
   Dene: "시험",

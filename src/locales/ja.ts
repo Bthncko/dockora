@@ -950,6 +950,8 @@ const dict: Record<string, string> = {
   "Bildirimler dock tarzında": "Dock スタイルの通知",
   "Uygulama bildirimleri sade kartlarla çıkar (yeri aşağıdan seçilir); Windows'un kutucukları kapanır, bildirimler bildirim merkezinde kalır. Kapatınca (ya da dock kapanınca) Windows'unkiler geri gelir.":
     "アプリの通知がシンプルなカードで表示されます (位置は下で選びます)。Windows 標準のポップアップはオフになり、通知は通知センターに残ります。これをオフにする (または Dock を終了する) と、Windows 標準の通知に戻ります。",
+  "Uygulama bildirimleri sade kartlarla da çıkar (yeri aşağıdan seçilir). Windows kendi kutucuğunu göstermeye devam eder; çift görmemek için Windows Ayarları → Sistem → Bildirimler'de o uygulamanın yalnızca kutucuğunu kapat, kart yine çıkar.":
+    "アプリの通知がシンプルなカードでも表示されます (位置は下で選びます)。Windows 標準のポップアップも引き続き表示されます。両方表示されないようにするには、Windows の設定 → システム → 通知で、そのアプリのバナーだけをオフにしてください。カードは表示されます。",
   "Örnek bir bildirim kartı gösterir (seçili sesle)":
     "サンプル通知カードを表示します (選択した音で)",
   Dene: "試す",

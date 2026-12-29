@@ -546,6 +546,8 @@ export const EN: Record<string, string> = {
   "Bildirimler dock tarzında": "Dock-style notifications",
   "Uygulama bildirimleri sade kartlarla çıkar (yeri aşağıdan seçilir); Windows'un kutucukları kapanır, bildirimler bildirim merkezinde kalır. Kapatınca (ya da dock kapanınca) Windows'unkiler geri gelir.":
     "App notifications appear as simple cards (you pick where, below); Windows' own pop-ups are turned off and notifications stay in the notification center. When you turn this off (or quit the dock) Windows' own come back.",
+  "Uygulama bildirimleri sade kartlarla da çıkar (yeri aşağıdan seçilir). Windows kendi kutucuğunu göstermeye devam eder; çift görmemek için Windows Ayarları → Sistem → Bildirimler'de o uygulamanın yalnızca kutucuğunu kapat, kart yine çıkar.":
+    "App notifications also appear as simple cards (you pick where, below). Windows keeps showing its own pop-up; to avoid seeing both, open Windows Settings → System → Notifications and turn off only the banner for that app. The card still appears.",
   "Örnek bir bildirim kartı gösterir (seçili sesle)":
     "Shows a sample notification card (with the selected sound)",
   Dene: "Try",
