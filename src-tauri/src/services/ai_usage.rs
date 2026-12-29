@@ -161,6 +161,11 @@ const LIVE_POLL: Duration = Duration::from_secs(2);
 const LIVE_RESCAN: Duration = Duration::from_secs(30);
 /// Bir kayıt dosyası bu süre içinde yazıldıysa Claude Code çalışıyor sayılır.
 const LIVE_WINDOW_MS: i64 = 8_000;
+/// Cevap yarımsa (düşünüyor) kayda yazılmasa da bu süre çalışıyor sayılır.
+const LIVE_OPEN_MS: i64 = 45_000;
+/// Sonucu beklenen bir komut varsa süre bu: komut bitene dek kayda hiçbir şey yazılmaz
+/// (Claude Code'da bir komut en çok 10 dakika sürer).
+const LIVE_TOOL_MS: i64 = 11 * 60_000;
 /// Proje adı için dosyanın yalnızca son bu kadar baytına bakılır.
 const TAIL: u64 = 32 * 1024;
 
@@ -169,6 +174,8 @@ const TAIL: u64 = 32 * 1024;
 #[serde(rename_all = "camelCase")]
 pub struct ClaudeLive {
     pub working: bool,
+    /// Cevap az önce tamamlandı (kısa süre `true`; yengeç sevinir).
+    pub done: bool,
     /// Çalışılan klasörün adı (kaydın `cwd` alanından); bulunamazsa `None`.
     pub project: Option<String>,
 }
@@ -188,6 +195,8 @@ pub fn spawn_live(app: &tauri::AppHandle) {
             // (dosya, proje adı): proje yalnızca etkin dosya değişince yeniden okunur.
             let mut cached: Option<(PathBuf, Option<String>)> = None;
             let mut newest = NewestLog::default();
+            // (dosya, yazılma anı, durum): kuyruk yalnızca kayıt değişince okunur.
+            let mut turn: Option<(PathBuf, i64, Turn)> = None;
             move |_cmd: Option<Refresh>| {
                 let Some(root) = claude_dir().map(|d| d.join("projects")) else {
                     return ClaudeLive::default();
@@ -195,19 +204,152 @@ pub fn spawn_live(app: &tauri::AppHandle) {
                 let Some((path, at)) = newest.get(&root) else {
                     return ClaudeLive::default();
                 };
-                if now_ms() - at > LIVE_WINDOW_MS {
+                let age = now_ms() - at;
+                if age > LIVE_TOOL_MS {
+                    return ClaudeLive::default();
+                }
+                if turn.as_ref().is_none_or(|(p, t, _)| *p != path || *t != at) {
+                    let now = read_tail(&path).map_or(Turn::Unknown, |b| turn_from_tail(&b));
+                    turn = Some((path.clone(), at, now));
+                }
+                let state = turn.as_ref().map_or(Turn::Unknown, |(_, _, t)| *t);
+                newest.settled = state.ended();
+                let (working, done) = live_state(state, age);
+                if !working && !done {
                     return ClaudeLive::default();
                 }
                 if cached.as_ref().is_none_or(|(p, _)| *p != path) {
                     cached = Some((path.clone(), project_of(&path)));
                 }
                 ClaudeLive {
-                    working: true,
+                    working,
+                    done,
                     project: cached.as_ref().and_then(|(_, p)| p.clone()),
                 }
             }
         },
     );
+}
+
+/// Kaydın sonuna göre cevabın durumu.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Turn {
+    /// Sürüyor: son satır soru ya da araç sonucu.
+    Open,
+    /// Sürüyor: sonucu henüz gelmemiş bir araç çağrısı var.
+    Tool,
+    /// Tamamlandı.
+    Done,
+    /// Kullanıcı durdurdu.
+    Stopped,
+    /// Anlaşılamadı ya da bir yardımcı ajanın kaydı (asıl iş sürüyor olabilir).
+    Unknown,
+}
+
+impl Turn {
+    fn ended(self) -> bool {
+        matches!(self, Turn::Done | Turn::Stopped)
+    }
+}
+
+/// (çalışıyor, az önce bitti)
+fn live_state(turn: Turn, age: i64) -> (bool, bool) {
+    let fresh = age <= LIVE_WINDOW_MS;
+    match turn {
+        Turn::Open => (age <= LIVE_OPEN_MS, false),
+        Turn::Tool => (age <= LIVE_TOOL_MS, false),
+        Turn::Done => (false, fresh),
+        Turn::Stopped => (false, false),
+        Turn::Unknown => (fresh, false),
+    }
+}
+
+/// Sondan başa ilk konuşma satırı. Yalnızca satır türü ve `stop_reason` kullanılır; mesaj
+/// metni saklanmaz (durdurma notu dışında bakılmaz). Son satır araç sonucuysa aynı cevabın
+/// çağrılarına da bakılır: birlikte başlayan komutlardan biri hâlâ sürüyor olabilir.
+fn turn_from_tail(tail: &[u8]) -> Turn {
+    // Sonucu gelen çağrıların kimlikleri; doluysa son satır araç sonucudur.
+    let mut answered: Vec<String> = Vec::new();
+    // Sonuçların ait olduğu cevap.
+    let mut reply: Option<String> = None;
+    for line in tail.rsplit(|b| *b == b'\n') {
+        if !contains(line, b"\"type\":\"assistant\"") && !contains(line, b"\"type\":\"user\"") {
+            continue;
+        }
+        // Kuyruğun başında kesilmiş satır çözülemez.
+        let Ok(v) = serde_json::from_slice::<Value>(line) else {
+            continue;
+        };
+        let assistant = match v["type"].as_str() {
+            Some("assistant") => true,
+            Some("user") => false,
+            _ => continue,
+        };
+        if v["isMeta"].as_bool() == Some(true) {
+            continue;
+        }
+        if v["isSidechain"].as_bool() == Some(true) {
+            return if answered.is_empty() {
+                Turn::Unknown
+            } else {
+                Turn::Open
+            };
+        }
+        if assistant {
+            let id = v["message"]["id"].as_str().unwrap_or_default();
+            if reply.get_or_insert_with(|| id.to_owned()) != id {
+                return Turn::Open;
+            }
+            if tool_ids(&v, "tool_use", "id").any(|id| !answered.iter().any(|a| a == id)) {
+                return Turn::Tool;
+            }
+            if !answered.is_empty() {
+                continue;
+            }
+            return match v["message"]["stop_reason"].as_str() {
+                Some("end_turn" | "stop_sequence") => Turn::Done,
+                _ => Turn::Open,
+            };
+        }
+        // Yerel komutlar (`/compact` gibi) konuşma satırı değildir.
+        let content = &v["message"]["content"];
+        if content
+            .as_str()
+            .is_some_and(|s| s.starts_with("<local-command") || s.starts_with("<command-"))
+        {
+            continue;
+        }
+        let stopped = content.as_array().is_some_and(|c| {
+            c.iter().any(|b| {
+                b["text"]
+                    .as_str()
+                    .is_some_and(|s| s.starts_with("[Request interrupted"))
+            })
+        });
+        if stopped && answered.is_empty() {
+            return Turn::Stopped;
+        }
+        let before = answered.len();
+        answered.extend(tool_ids(&v, "tool_result", "tool_use_id").map(str::to_owned));
+        if answered.len() == before {
+            return Turn::Open;
+        }
+    }
+    if answered.is_empty() {
+        Turn::Unknown
+    } else {
+        Turn::Open
+    }
+}
+
+/// Satırdaki `kind` türü parçaların kimlikleri.
+fn tool_ids<'a>(v: &'a Value, kind: &'a str, key: &'a str) -> impl Iterator<Item = &'a str> {
+    v["message"]["content"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(move |b| b["type"].as_str() == Some(kind))
+        .filter_map(move |b| b[key].as_str())
 }
 
 /// En son yazılan kaydı, yüzlerce dosyaya her seferinde bakmadan bulur: etkin
@@ -217,6 +359,8 @@ struct NewestLog {
     watch: Option<DirWatch>,
     last: Option<(PathBuf, i64)>,
     scanned: Option<Instant>,
+    /// Son kayıttaki cevap bitti: başka bir oturum sürüyor olabilir, onunla yetinme.
+    settled: bool,
 }
 
 impl NewestLog {
@@ -225,7 +369,7 @@ impl NewestLog {
             && let Some(t) = modified(path)
         {
             *at = t;
-            if now_ms() - t <= LIVE_WINDOW_MS {
+            if !self.settled && now_ms() - t <= LIVE_WINDOW_MS {
                 return self.last.clone();
             }
         }
@@ -265,12 +409,17 @@ fn newest_log(root: &Path) -> Option<(PathBuf, i64)> {
 
 /// Kaydın son baytlarından çalışma klasörünün adı. Mesaj metnine bakılmaz.
 fn project_of(path: &Path) -> Option<String> {
+    project_from_tail(&read_tail(path)?)
+}
+
+/// Dosyanın son `TAIL` baytı.
+fn read_tail(path: &Path) -> Option<Vec<u8>> {
     let mut f = File::open(path).ok()?;
     let len = f.metadata().ok()?.len();
     f.seek(SeekFrom::Start(len.saturating_sub(TAIL))).ok()?;
     let mut buf = Vec::new();
     f.take(TAIL).read_to_end(&mut buf).ok()?;
-    project_from_tail(&buf)
+    Some(buf)
 }
 
 fn project_from_tail(tail: &[u8]) -> Option<String> {
@@ -965,6 +1114,71 @@ mod tests {
         assert_eq!(project_from_tail(b"{}"), None);
         // Kesik satır / tırnaksız son: panik yok.
         assert_eq!(project_from_tail(br#"{"cwd":"C:\\a"#).as_deref(), Some("a"));
+    }
+
+    #[test]
+    fn turn_state_from_tail() {
+        let done = r#"{"type":"assistant","message":{"stop_reason":"end_turn"}}"#;
+        let tool = r#"{"type":"assistant","message":{"stop_reason":"tool_use"}}"#;
+        let ask = r#"{"type":"user","message":{"content":"selam"}}"#;
+        let stop = r#"{"type":"user","message":{"content":[{"type":"text","text":"[Request interrupted by user]"}]}}"#;
+        let side =
+            r#"{"type":"assistant","isSidechain":true,"message":{"stop_reason":"end_turn"}}"#;
+        let local = r#"{"type":"user","message":{"content":"<local-command-stdout>x"}}"#;
+        let meta = r#"{"type":"user","isMeta":true,"message":{"content":"x"}}"#;
+        let cost = r#"{"type":"cost-state"}"#;
+        let t = |lines: &[&str]| turn_from_tail(lines.join("\n").as_bytes());
+        assert_eq!(t(&[tool, done, cost, ""]), Turn::Done);
+        assert_eq!(t(&[done, local, meta, cost]), Turn::Done);
+        assert_eq!(t(&[done, ask]), Turn::Open);
+        assert_eq!(t(&[done, tool, cost]), Turn::Open);
+        assert_eq!(t(&[tool, stop]), Turn::Stopped);
+        assert_eq!(t(&[side]), Turn::Unknown);
+        assert_eq!(t(&[r#"kesik "type":"user"}"#, cost]), Turn::Unknown);
+    }
+
+    #[test]
+    fn running_tool_from_tail() {
+        let call = |msg: &str, id: &str| {
+            format!(
+                r#"{{"type":"assistant","message":{{"id":"{msg}","stop_reason":"tool_use","content":[{{"type":"tool_use","id":"{id}"}}]}}}}"#
+            )
+        };
+        let result = |id: &str| {
+            format!(
+                r#"{{"type":"user","message":{{"content":[{{"type":"tool_result","tool_use_id":"{id}"}}]}}}}"#
+            )
+        };
+        let t = |lines: &[String]| turn_from_tail(lines.join("\n").as_bytes());
+        let (a, b) = (call("m1", "a"), call("m1", "b"));
+        assert_eq!(t(std::slice::from_ref(&a)), Turn::Tool);
+        assert_eq!(t(&[a.clone(), result("a")]), Turn::Open);
+        // Birlikte başlayan iki komut: biri bitti, öteki sürüyor (sıra karışık olabilir).
+        assert_eq!(t(&[a.clone(), b.clone(), result("b")]), Turn::Tool);
+        assert_eq!(t(&[a.clone(), b.clone(), result("a")]), Turn::Tool);
+        assert_eq!(t(&[a.clone(), result("a"), b.clone()]), Turn::Tool);
+        assert_eq!(
+            t(&[a.clone(), b.clone(), result("b"), result("a")]),
+            Turn::Open
+        );
+        // Önceki bir cevaptan yarım kalan çağrı sayılmaz.
+        let next = call("m2", "c");
+        assert_eq!(t(&[a, next, result("c")]), Turn::Open);
+        // Çağrısı kuyruğun dışında kalan sonuç.
+        assert_eq!(t(&[result("x")]), Turn::Open);
+    }
+
+    #[test]
+    fn live_state_by_turn_and_age() {
+        assert_eq!(live_state(Turn::Open, 30_000), (true, false));
+        assert_eq!(live_state(Turn::Open, 60_000), (false, false));
+        assert_eq!(live_state(Turn::Tool, 600_000), (true, false));
+        assert_eq!(live_state(Turn::Tool, 700_000), (false, false));
+        assert_eq!(live_state(Turn::Done, 1_000), (false, true));
+        assert_eq!(live_state(Turn::Done, 9_000), (false, false));
+        assert_eq!(live_state(Turn::Stopped, 1_000), (false, false));
+        assert_eq!(live_state(Turn::Unknown, 1_000), (true, false));
+        assert_eq!(live_state(Turn::Unknown, 9_000), (false, false));
     }
 
     /// Bu makinede (yerel deneme): gerçek kayıtlar okunuyor, süre makul.

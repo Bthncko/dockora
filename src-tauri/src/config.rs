@@ -907,6 +907,7 @@ pub struct Widgets {
     pub sysmon: SysmonConfig,
     pub world_clock: WorldClockConfig,
     pub battery: BatteryConfig,
+    pub ai_usage: AiUsageConfig,
     /// Araç başına ortak görünüm (anahtar: araç kimliği).
     pub look: BTreeMap<String, WidgetLook>,
 }
@@ -947,6 +948,19 @@ impl Default for BatteryConfig {
             show_percent: true,
             show_time_left: false,
         }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct AiUsageConfig {
+    /// Yengeç duruma göre kılık değiştirir (müzik, çalışma, uyku...).
+    pub moods: bool,
+}
+
+impl Default for AiUsageConfig {
+    fn default() -> Self {
+        Self { moods: true }
     }
 }
 
@@ -1338,6 +1352,7 @@ mod tests {
         assert_eq!(c.widgets.clock.hour_cycle, "auto");
         assert_eq!(c.widgets.calendar.event_count, 3);
         assert!(c.widgets.battery.show_percent && c.widgets.weather.detail.is_empty());
+        assert!(c.widgets.ai_usage.moods);
         assert_eq!(c.widgets.sysmon.metrics, ["cpu", "ram"]);
         let look = &c.widgets.look["clock"];
         assert_eq!(look.size.as_deref(), Some("l"));

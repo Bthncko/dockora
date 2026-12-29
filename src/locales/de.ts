@@ -444,6 +444,10 @@ const dict: Record<string, string> = {
   "Prize takılı": "Angeschlossen",
   "Şarkı sözleri": "Songtext",
   Bildirim: "Benachrichtigung",
+  "Yengeç hâlleri": "Launen der Krabbe",
+  "Müzik çalarken kulaklık takar, Claude çalışırken laptop açar, boşta uyuklar. Limite, havaya ve yılbaşına göre de değişir.":
+    "Trägt Kopfhörer, wenn Musik läuft, klappt den Laptop auf, wenn Claude arbeitet, und döst im Leerlauf. Reagiert auch auf dein Limit, das Wetter und Silvester.",
+  "Claude işini bitirdi": "Claude ist fertig",
   "Claude Code çalışıyor": "Claude Code arbeitet",
   "Etkin oturum": "Aktive Sitzung",
   "Oturum kullanımı": "Sitzungsnutzung",

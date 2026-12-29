@@ -440,6 +440,10 @@ const dict: Record<string, string> = {
   "Prize takılı": "電源に接続",
   "Şarkı sözleri": "歌詞",
   Bildirim: "通知",
+  "Yengeç hâlleri": "カニの様子",
+  "Müzik çalarken kulaklık takar, Claude çalışırken laptop açar, boşta uyuklar. Limite, havaya ve yılbaşına göre de değişir.":
+    "音楽の再生中はヘッドホンをつけ、Claude の作業中はノートパソコンを開き、暇なときは居眠りします。上限、天気、年末年始にも反応します。",
+  "Claude işini bitirdi": "Claude の作業が完了",
   "Claude Code çalışıyor": "Claude Code が作業中",
   "Etkin oturum": "アクティブなセッション",
   "Oturum kullanımı": "セッションの使用量",

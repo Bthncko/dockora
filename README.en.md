@@ -185,8 +185,8 @@ The only outbound connections are:
 - **AI usage widget (optional):** if Claude Code is installed, the widget **only
   reads** the session token in `~/.claude/.credentials.json` and sends it only to
   Anthropic to ask for your limits. The token is never stored, modified or
-  refreshed. Only counts (requests, tokens, model) are extracted from local Claude
-  Code logs; message text is never stored or sent. Remove the widget and none of
+  refreshed. Only counts (requests, tokens, model), the project folder name
+  and whether the answer has finished are read from local Claude Code logs; message text is never stored or sent. Remove the widget and none of
   this happens.
 - **Notifications:** with dock-style notifications on, Windows notifications are
   shown in the dock's own cards; their content never leaves your PC. No cards appear

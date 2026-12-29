@@ -56,8 +56,8 @@ Dockora bu hizmetlere kimlik, e-posta ya da cihaz tanımlayıcı göndermez.
 - **Spotify yenileme anahtarı:** diskte Windows DPAPI ile şifreli; yalnızca bu Windows
   kullanıcısı açabilir. Erişim anahtarları ve yetki kodu günlüğe yazılmaz.
 - **Yapay zekâ kullanımı:** token yalnızca okunur; kaydedilmez, değiştirilmez,
-  yenilenmez. Claude Code kayıtlarından yalnızca sayılar (istek ve token adedi, model adı)
-  çıkarılır; mesaj metinleri saklanmaz ve gönderilmez.
+  yenilenmez. Claude Code kayıtlarından yalnızca sayılar (istek ve token adedi, model adı), proje
+  klasörünün adı ve cevabın bitip bitmediği okunur; mesaj metinleri saklanmaz ve gönderilmez.
 - **Hava durumu önbelleği:** son yanıt, çevrimdışıyken göstermek için uygulamanın yerel
   depolamasında durur.
 - **Mikrofon / kamera göstergesi:** yalnızca Windows'un "kullanımda" durumunu (ve hangi uygulamanın kullandığını, yalnızca ekranda göstermek için) okur; ses ya da
@@ -133,7 +133,8 @@ identity, e-mail address or device identifier to them.
 - **Spotify refresh token:** stored on disk encrypted with Windows DPAPI; only this Windows
   user can decrypt it. Access tokens and the authorization code are never logged.
 - **AI usage:** the token is only read; it is not saved, modified or refreshed. From Claude
-  Code logs only counts (requests, tokens, model name) are extracted; message text is neither
+  Code logs only counts (requests, tokens, model name), the project folder name and whether the
+  answer has finished are read; message text is neither
   stored nor sent.
 - **Weather cache:** the last response is kept in the app's local storage to show it offline.
 - **Microphone / camera indicator:** only reads Windows' "in use" state (and which app uses it, shown on screen only); it does not record

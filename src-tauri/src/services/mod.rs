@@ -60,8 +60,10 @@ pub fn sync_active(app: &AppHandle, config: &Config) {
         f.enabled && (f.media.enabled || f.next_up.enabled || f.media.pause_others)
     });
     let fly_audio = flyout_profiles::any(&config.flyouts, |f| f.enabled && f.volume.enabled);
+    // Dock'taki yengeç müziği ve Claude Code'u da izler.
+    let crab = on("aiUsage") && config.widgets.ai_usage.moods;
     if let Some(s) = app.try_state::<media::MediaService>() {
-        s.set_active(on("media") || fly_media);
+        s.set_active(on("media") || fly_media || crab);
     }
     if let Some(s) = app.try_state::<audio::AudioService>() {
         s.set_active(on("volume") || on("mic") || fly_audio);
@@ -90,7 +92,7 @@ pub fn sync_active(app: &AppHandle, config: &Config) {
         s.set_active(on("aiUsage") || island_claude);
     }
     if let Some(s) = app.try_state::<ai_usage::ClaudeLiveService>() {
-        s.set_active(island_claude);
+        s.set_active(island_claude || crab);
     }
     // Ada: gizlilik noktaları, ekran yakalama ve şarj animasyonu (A2).
     let island_live = flyout_profiles::any(&config.flyouts, |f| {

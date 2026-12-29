@@ -10,6 +10,7 @@ import {
   walkPose,
   workPose,
 } from "../src/widgets/aiUsage/poses.ts";
+import { cellSize } from "../src/lib/cellSize.ts";
 
 const xy = (t) =>
   walkPose(t)
@@ -35,12 +36,25 @@ test("saniyede 12-15 kare ve kareler arası sıçrama yok", () => {
   }
 });
 
-test("bacaklar yürürken iki kez toplanır", () => {
-  assert.equal(walkPose(0.05).legs, "");
-  assert.equal(walkPose(0.2).legs, "scaleX(0.9)");
-  assert.equal(walkPose(0.4).legs, "");
-  assert.equal(walkPose(0.5).legs, "scaleX(0.9)");
-  assert.equal(walkPose(0.9).legs, "");
+test("ilerlerken bacaklar sırayla kalkar; zıplarken ve dururken hepsi yerde", () => {
+  const down = (t) => assert.deepEqual([walkPose(t).legsA, walkPose(t).legsB], ["", ""], `${t}`);
+  [0.2, 0.4, 1, 5].forEach(down);
+  const lifted = new Set();
+  for (let t = 0.5; t < 0.8; t += 0.02) {
+    const p = walkPose(t);
+    assert.equal([p.legsA, p.legsB].filter(Boolean).length, 1, `${t}`);
+    lifted.add(p.legsA ? "A" : "B");
+  }
+  assert.equal(lifted.size, 2);
+});
+
+test("her kare tam sayıda ekran pikseli, boyut istenene yakın", () => {
+  for (const scale of [0.85, 1, 1.0625, 1.125, 1.25, 1.5, 1.75, 2, 2.5, 3])
+    for (const size of [21, 30]) {
+      const px = cellSize(size, 14, scale) * scale;
+      assert.ok(Math.abs(px - Math.round(px)) < 1e-9 && px >= 2, `${scale} ${px}`);
+      assert.ok(cellSize(size, 14, scale) * 14 < size * 1.6, `${scale}`);
+    }
 });
 
 const num = (v) => Number(v.match(/-?[\d.]+/)[0]);
@@ -55,16 +69,16 @@ test("göz kırpma açık başlar, kapanır, açık biter; 14 karede de kapandı
   assert.ok(Math.min(...seen) < 0.3, seen.join(" "));
 });
 
-test("kıskaç kalkar, yukarıda bekler, iner", () => {
+test("kollar kalkar, yukarıda bekler, iner", () => {
   assert.deepEqual(
     [0, 0.25, 0.5, 0.75, 1].map((t) => Math.abs(num(snapPose(t)))),
     [0, 1, 1, 1, 0],
   );
 });
 
-test("çalışırken bacaklar her karede değişir, gövde ve kıskaç arada kalkar", () => {
+test("çalışırken bacaklar her karede değişir, gövde ve kollar arada kalkar", () => {
   const p = Array.from({ length: 20 }, (_, n) => workPose(n));
-  p.slice(1).forEach((x, i) => assert.notEqual(x.legs, p[i].legs));
+  p.slice(1).forEach((x, i) => assert.notEqual(x.legsA, p[i].legsA));
   assert.equal(p.filter((x) => x.body).length, 10);
-  assert.equal(p.filter((x) => x.pincer).length, 4);
+  assert.equal(p.filter((x) => x.arms).length, 4);
 });

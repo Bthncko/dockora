@@ -165,7 +165,8 @@ klasöründe durur. Dışarıya yalnızca şu bağlantılar yapılır:
 - **AI kullanımı widget'ı:** Claude Code kuruluysa `~/.claude/.credentials.json`
   dosyasındaki oturum token'ını **yalnızca okur** ve sadece Anthropic'e, limitlerini
   sormak için gönderir; token kaydedilmez, değiştirilmez, yenilenmez. Bilgisayardaki
-  Claude Code kayıtlarından yalnızca sayılar (istek ve token adedi, model) çıkarılır;
+  Claude Code kayıtlarından yalnızca sayılar (istek ve token adedi, model), proje klasörünün
+  adı ve cevabın bitip bitmediği okunur;
   mesaj metinleri saklanmaz ve hiçbir yere gönderilmez. Widget'ı kaldırınca hiçbiri
   yapılmaz.
 - **Bildirimler:** "Bildirimler dock tarzında" açıkken Windows bildirimleri dock'un

@@ -1,9 +1,15 @@
 import type { WidgetDefinition } from "../types";
 import { AiUsageBar } from "./Bar";
+import { AiUsageOptions } from "./Options";
 import { AiUsagePopup } from "./Popup";
 import { t } from "../../lib/i18n";
 
-export const aiUsageWidget: WidgetDefinition<Record<string, never>> = {
+export interface AiUsageConfig {
+  /** Yengeç duruma göre kılık değiştirir. */
+  moods: boolean;
+}
+
+export const aiUsageWidget: WidgetDefinition<AiUsageConfig> = {
   id: "aiUsage",
   get name() {
     return t("AI kullanımı");
@@ -17,6 +23,7 @@ export const aiUsageWidget: WidgetDefinition<Record<string, never>> = {
   defaultSection: "right",
   Bar: AiUsageBar,
   Popup: AiUsagePopup,
+  Options: AiUsageOptions,
   popupSize: { width: 340, height: 560 },
-  defaultConfig: {},
+  defaultConfig: { moods: true },
 };

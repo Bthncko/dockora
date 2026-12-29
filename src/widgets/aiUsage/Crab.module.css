@@ -4,51 +4,31 @@
 .crab {
   flex: none;
   overflow: visible;
-}
-
-.eyes,
-.pincer,
-.clawL,
-.clawR,
-.legs {
-  transform-box: fill-box;
+  --crab-gear: var(--text);
 }
 
 .eyes {
+  transform-box: fill-box;
   transform-origin: center;
 }
 
-.clawL {
-  transform-origin: right center;
-}
-
-.clawR {
-  transform-origin: left center;
-}
-
-.legs {
-  transform-origin: center top;
-}
-
 /* Üzerine gelince biraz daha hareketli. */
-:hover > .crab:not([data-working]) {
-  animation: wiggle 0.9s ease-in-out infinite;
+:hover > .crab:not([data-still]) {
+  animation: hop 0.6s ease-in-out infinite;
 }
 
-:hover > .crab:not([data-working]) .pincer {
+:hover > .crab:not([data-still]) .arms {
   animation: snapFast 0.6s steps(1, end) infinite;
 }
 
-@keyframes wiggle {
+/* Döndürme yok: piksel çizim eğilince basamak basamak görünür. */
+@keyframes hop {
   0%,
   100% {
-    transform: rotate(0) translateY(0);
+    transform: translateY(0);
   }
-  25% {
-    transform: rotate(-4deg) translateY(-1px);
-  }
-  75% {
-    transform: rotate(4deg) translateY(-1px);
+  50% {
+    transform: translateY(-2px);
   }
 }
 

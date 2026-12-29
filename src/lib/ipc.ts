@@ -360,6 +360,8 @@ export type Config = {
     sysmon: { view: SysmonView; metrics: ("cpu" | "ram" | "net")[] };
     worldClock: { cities: WorldCity[] };
     battery: { showPercent: boolean; showTimeLeft: boolean };
+    /** `moods`: yengeç duruma göre kılık değiştirir. */
+    aiUsage: { moods: boolean };
     /** Araç başına ortak görünüm (anahtar: araç kimliği). */
     look: Record<string, WidgetLook>;
   } & Record<string, unknown>;
@@ -683,7 +685,8 @@ export type AiUsage = {
 } | null;
 
 /** Claude Code şu an çalışıyor mu; `project`: çalışılan klasörün adı. */
-export type ClaudeLive = { working: boolean; project: string | null };
+/** `done`: cevap az önce tamamlandı (kısa süre). */
+export type ClaudeLive = { working: boolean; done: boolean; project: string | null };
 
 /** Bir izni (mikrofon, kamera, ekran yakalama) kullanan uygulama; `since`: Unix ms. */
 export type LiveSource = { name: string; since: number };

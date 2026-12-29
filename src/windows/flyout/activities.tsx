@@ -13,6 +13,8 @@ import {
 } from "../../lib/ipc";
 import { useConfig } from "../../lib/store";
 import { useService } from "../../lib/useService";
+import type { Mood } from "../../widgets/aiUsage/mood";
+import { useCheer, useCrabMood } from "../../widgets/aiUsage/useCrabMood";
 import { eventsBetween, useIcsSources, type CalEvent } from "../../widgets/calendar/ics";
 import { idle } from "../../widgets/timer/clock";
 import { useTick } from "./env";
@@ -170,16 +172,20 @@ export function stopwatchActivity(sw: StopwatchState): Activity {
   };
 }
 
-export function claudeActivity(live: ClaudeLive | undefined, session: number | null): Activity {
+export function claudeActivity(
+  live: ClaudeLive | undefined,
+  session: number | null,
+  mood: Mood | null = null,
+): Activity {
   return {
     id: "claude",
     priority: 60,
     endsAt: null,
-    leftW: 20,
+    leftW: 28,
     rightW: 18,
-    left: <ClaudeLeft />,
+    left: <ClaudeLeft mood={mood} />,
     right: <ClaudeRight />,
-    expanded: <ClaudeSection live={live} session={session} />,
+    expanded: <ClaudeSection live={live} session={session} mood={mood} />,
   };
 }
 
@@ -546,7 +552,9 @@ export function useActivities({ isl, media, musicSection, shelf, clipboard }: In
   const timerOn =
     isl.liveTimer && !!timer && !idle(timer) && !(timer.finished && dismissed === timer.alertSeq);
   const swOn = isl.liveStopwatch && !!sw && (sw.startedAt !== null || sw.elapsedMs > 0);
-  const claudeOn = isl.liveClaude && !!claudeLive?.working;
+  // Bitince birkaç saniye daha durur: yengeç sevinir.
+  const cheer = useCheer(claudeLive);
+  const claudeOn = isl.liveClaude && (!!claudeLive?.working || cheer);
   const musicOn = isl.idleMedia && !!media?.playing;
   // Şarkı sözleri: yalnız ayar açık, ada görünür ve müzik çalarken (ağ isteği yalnız o zaman).
   const lyrics = useLyrics(isl.liveLyrics && musicOn && isl.idle !== "hidden", media);
@@ -556,14 +564,22 @@ export function useActivities({ isl, media, musicSection, shelf, clipboard }: In
   const downloadsOn = isl.liveDownloads && !!dl && (dl.active.length > 0 || dl.finished.length > 0);
   const shelfOn = isl.liveShelf && (shelf.items.length > 0 || shelf.dragging);
   const clipboardOn = isl.liveClipboard && (clipboard.items.length > 0 || clipboard.focus);
-  const session = usage?.limits?.session?.percent ?? null;
+  const limit = usage?.limits?.session ?? null;
+  const session = limit?.percent ?? null;
+  const mood = useCrabMood({
+    config,
+    live: claudeLive,
+    cheer,
+    playing: !!media?.playing,
+    session: limit,
+  });
   const art = media?.artwork ?? null;
 
   const list = useMemo(() => {
     const all: Activity[] = [];
     if (timerOn && timer) all.push(timerActivity(timer));
     if (swOn && sw) all.push(stopwatchActivity(sw));
-    if (claudeOn) all.push(claudeActivity(claudeLive, session));
+    if (claudeOn) all.push(claudeActivity(claudeLive, session, mood));
     if (musicOn) all.push(musicActivity(art, musicSection, lyrics));
     if (privacyOn && sys) all.push(privacyActivity(sys));
     if (captureOn && sys?.capture) all.push(captureActivity(sys.capture));
@@ -582,6 +598,7 @@ export function useActivities({ isl, media, musicSection, shelf, clipboard }: In
     claudeOn,
     claudeLive,
     session,
+    mood,
     musicOn,
     art,
     musicSection,

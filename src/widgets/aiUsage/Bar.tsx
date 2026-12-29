@@ -1,4 +1,6 @@
 import { commands, events } from "../../lib/ipc";
+import { usePreview } from "../../lib/preview";
+import { useConfig } from "../../lib/store";
 import { togglePopup } from "../../lib/popup";
 import { useService } from "../../lib/useService";
 import { Meter, Tile } from "../ui";
@@ -6,6 +8,7 @@ import { LK } from "../look";
 import { current, remaining, resetTime, useMinute } from "./format";
 import styles from "./Bar.module.css";
 import { Crab } from "./Crab";
+import { useCheer, useCrabMood } from "./useCrabMood";
 import { pct, t } from "../../lib/i18n";
 
 /**
@@ -15,8 +18,18 @@ import { pct, t } from "../../lib/i18n";
 export function AiUsageBar() {
   const usage = useService(commands.getAiUsage, events.aiUsage);
   const now = useMinute();
+  const session = current(usage?.limits?.session, now);
+  const live = useService(commands.getClaudeLive, events.claudeLive);
+  const media = useService(commands.getMedia, events.media);
+  const mood = useCrabMood({
+    config: useConfig(),
+    live,
+    cheer: useCheer(live),
+    playing: !!media?.playing,
+    session,
+  });
+  const preview = usePreview();
   if (!usage) return null;
-  const session = current(usage.limits?.session, now);
   const weekly = current(usage.limits?.weekly, now);
 
   const line = (name: string, l: typeof session) =>
@@ -41,7 +54,7 @@ export function AiUsageBar() {
       })}
       onClick={(e) => togglePopup("aiUsage", e.currentTarget)}
     >
-      <Crab className={`${styles.icon} ${LK.icon}`} />
+      <Crab className={`${styles.icon} ${LK.icon}`} mood={preview ? null : mood} />
       <span className={styles.rows}>
         <Row label={t("Oturum")} limit={session} />
         <Row label={t("Hafta")} limit={weekly} />
