@@ -8,6 +8,10 @@ sıradakiler dahil), hava durumu, ses, pil, Wi-Fi ve Bluetooth tek çubukta. Üs
 isteğe bağlı bir ada, Apple tarzı ses ve parlaklık göstergeleri var;
 dock'un, araçların ve göstergelerin görünümü baştan sona değiştirilebilir.
 
+<p>
+  <a href="https://apps.microsoft.com/detail/9N5QV4MRV0H0"><img src="https://get.microsoft.com/images/tr%20dark.svg" alt="Dockora'yı Microsoft Store'dan indir" height="52"></a>
+</p>
+
 ![Dockora tanıtım](docs/screenshots/demo.gif)
 
 ![Dockora dock](docs/screenshots/dock.png)
@@ -32,6 +36,12 @@ gibi göstergeler buradan açılır; imleci üzerine getirince büyür. Claude C
 yana durur.
 
 ![Ada](docs/screenshots/island.gif)
+
+Yengeç ne olduğuna göre hâl alır: müzik çalarken kulaklık takar, Claude Code çalışırken
+laptopunda yazar, iş bitince sevinir, boşta kalınca uyur. Hem adada hem dock'taki yapay
+zekâ göstergesinde çıkar; istemezsen göstergenin ayarlarından **Yengeç hâlleri**'ni kapat.
+
+![Yengeç hâlleri](docs/screenshots/crab-tr.gif)
 
 Canlı etkinlikler: zamanlayıcı, kronometre ve pomodoro; toplantıya geri sayım ve
 **Katıl** düğmesi; tarayıcı indirmeleri; yağmur uyarısı; bildirim damlası;
@@ -82,6 +92,14 @@ göstergeler var, her biri ayrı açılıp kapanır.
 
 ## Kurulum
 
+**Microsoft Store (önerilen):** [Dockora'yı Store'dan yükle](https://apps.microsoft.com/detail/9N5QV4MRV0H0).
+Windows uyarısı çıkmaz, güncellemeler Store'dan gelir. Windows 11 gerekir. Yeni sürümler
+Store'a, Microsoft'un incelemesi yüzünden GitHub'dan birkaç gün sonra gelebilir. Store
+sürümünde bildirim sesi seçimi yoktur; bildirim kartları açılırsa Windows'un kendi
+bildirimi de görünür.
+
+**GitHub'dan:**
+
 1. [Releases](https://github.com/Bthncko/dockora/releases/latest) sayfasından
    `Akilli.Dock_…_x64-setup.exe` dosyasını indir ve çalıştır. Yönetici izni istemez.
 2. Windows "Bilgisayarınız korundu" (SmartScreen) uyarısı gösterirse
@@ -121,7 +139,7 @@ listeler. Katkılar açık.
 
 ## Güncellemeler
 
-Yeni sürüm çıkınca dock bunu birkaç saat içinde kendisi fark eder, indirir ve kurar:
+Store sürümünü Microsoft Store günceller. GitHub sürümünde yeni sürüm çıkınca dock bunu birkaç saat içinde kendisi fark eder, indirir ve kurar:
 küçük bir ilerleme penceresi açılır, dock birkaç saniyeliğine kapanıp yeniden açılır.
 Ayarlar → Genel → Güncellemeler'den kapatılabilir ya da **Şimdi denetle** ile hemen
 denetlenebilir.

@@ -10,6 +10,10 @@ every part of the dock, its widgets and the indicators can be restyled.
 
 Built with Tauri 2 (Rust) + React + TypeScript. Free and open source (MIT).
 
+<p>
+  <a href="https://apps.microsoft.com/detail/9N5QV4MRV0H0"><img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Get Dockora from the Microsoft Store" height="52"></a>
+</p>
+
 ![Dockora demo](docs/screenshots/demo.gif)
 
 ![Dockora dock](docs/screenshots/dock.png)
@@ -53,6 +57,13 @@ Claude Code is working a crab shows up, while music plays the album art does; wh
 both happen they sit side by side.
 
 ![Island](docs/screenshots/island.gif)
+
+The crab reacts to what is going on: headphones while music plays, a laptop while Claude
+Code is working, a cheer when it finishes and a nap when idle. It shows up on the island
+and in the dock's AI usage widget; turn off **Crab moods** in the widget's options if you
+prefer the plain one.
+
+![Crab moods](docs/screenshots/crab-en.gif)
 
 Live activities: timer, stopwatch and pomodoro; a meeting countdown with a **Join**
 button; browser downloads; a rain alert; notification drops; a dot while the mic or
@@ -103,6 +114,14 @@ keyboard layout, screenshots and USB, each with its own switch.
 
 ## Installation
 
+**Microsoft Store (recommended):** [get Dockora from the Store](https://apps.microsoft.com/detail/9N5QV4MRV0H0).
+No Windows warning, and updates come through the Store. Requires Windows 11. New versions
+can reach the Store a few days after GitHub because Microsoft reviews them. The Store
+version has no notification sound picker, and if you turn on notification cards, Windows'
+own notification shows as well.
+
+**From GitHub:**
+
 1. Download `Akilli.Dock_…_x64-setup.exe` from the
    [latest release](https://github.com/Bthncko/dockora/releases/latest) and run it.
    No admin rights required.
@@ -143,7 +162,8 @@ texts. Pull requests are welcome.
 
 ## Updates
 
-When a new version is released, the dock notices within a few hours, downloads and
+The Store version is updated by the Microsoft Store. In the GitHub version, when a new
+version is released, the dock notices within a few hours, downloads and
 installs it: a small progress window appears and the dock restarts for a few
 seconds. You can turn this off or **Check now** under Settings → General → Updates.
 
