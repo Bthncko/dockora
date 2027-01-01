@@ -40,7 +40,9 @@ function groupByDay(events: CalEvent[], from: Date, to: Date) {
     let d = startOfDay(ev.start < from ? from : ev.start);
     while (d < last && d < to) {
       const k = dayKey(d);
-      map.set(k, [...(map.get(k) ?? []), ev]);
+      const list = map.get(k);
+      if (list) list.push(ev);
+      else map.set(k, [ev]);
       d = addDays(d, 1);
     }
   }

@@ -87,7 +87,7 @@ pub fn request(
 }
 
 /// İşlem bitene ya da süre dolana kadar bekler; süre dolarsa iptal eder.
-fn wait(op: &IAsyncInfo, deadline: Instant) -> windows::core::Result<()> {
+pub fn wait(op: &IAsyncInfo, deadline: Instant) -> windows::core::Result<()> {
     loop {
         match op.Status()? {
             AsyncStatus::Started => {}
