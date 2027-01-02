@@ -59,8 +59,9 @@ both happen they sit side by side.
 ![Island](docs/screenshots/island.gif)
 
 The crab reacts to what is going on: headphones while music plays, a laptop while Claude
-Code is working, a cheer when it finishes and a nap when idle. It shows up on the island
-and in the dock's AI usage widget; turn off **Crab moods** in the widget's options if you
+Code is working, a cheer when it finishes and a nap when idle. It waves when Claude needs
+your permission or an answer, and if a task finishes while you are in another window, a
+green check mark stays until you look. It shows up on the island and in the dock's AI usage widget; turn off **Crab moods** in the widget's options if you
 prefer the plain one.
 
 ![Crab moods](docs/screenshots/crab-en.gif)
@@ -205,8 +206,8 @@ The only outbound connections are:
 - **AI usage widget (optional):** if Claude Code is installed, the widget **only
   reads** the session token in `~/.claude/.credentials.json` and sends it only to
   Anthropic to ask for your limits. The token is never stored, modified or
-  refreshed. Only counts (requests, tokens, model), the project folder name
-  and whether the answer has finished are read from local Claude Code logs; message text is never stored or sent. Remove the widget and none of
+  refreshed. Only counts (requests, tokens, model), the project folder name,
+  whether the answer has finished and whether Claude is waiting for you are read from local Claude Code files; message text is never stored or sent. Remove the widget and none of
   this happens.
 - **Notifications:** with dock-style notifications on, Windows notifications are
   shown in the dock's own cards; their content never leaves your PC. No cards appear

@@ -295,6 +295,13 @@ export function IslandWindow({
   useEffect(() => {
     if (shelfDrag || clipFocus) openPanel();
   }, [shelfDrag, clipFocus, openPanel]);
+  // Panele bakıldı: yengecin "bitti" işareti, panel kapanınca kalkar.
+  useEffect(() => {
+    if (!panelOn) return;
+    return () => {
+      commands.claudeLiveSeen().catch(report("claude_live_seen"));
+    };
+  }, [panelOn]);
   const panelWant = (panelOn && canPanel) || (alerting && list.length > 0);
 
   // Küçülürken de son kart görünsün: içerik, yeni olay gelene dek tutulur.

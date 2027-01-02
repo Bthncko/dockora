@@ -31,6 +31,7 @@ use serde_json::Value;
 
 use crate::win::dir_watch::DirWatch;
 
+use super::claude_sessions::{DoneMark, Sessions, Waiting, folder_name};
 use super::{http, runner};
 
 pub const AI_USAGE_CHANGED: &str = "ai-usage://changed";
@@ -176,11 +177,18 @@ pub struct ClaudeLive {
     pub working: bool,
     /// Cevap az önce tamamlandı (kısa süre `true`; yengeç sevinir).
     pub done: bool,
+    /// Bir oturum kullanıcının iznini ya da cevabını bekliyor.
+    pub waiting: Option<Waiting>,
+    /// Biten iş henüz görülmedi: işaret, kullanıcı bakana dek kalır.
+    pub unseen: bool,
     /// Çalışılan klasörün adı (kaydın `cwd` alanından); bulunamazsa `None`.
     pub project: Option<String>,
 }
 
-pub type ClaudeLiveService = runner::ServiceHandle<ClaudeLive, Refresh>;
+/// Ada ya da dock'taki yengeç: kullanıcı "bitti" işaretini gördü.
+pub struct Seen;
+
+pub type ClaudeLiveService = runner::ServiceHandle<ClaudeLive, Seen>;
 
 /// Servis kapalı başlar (`services::sync_active`): ada açık ve canlı Claude etkinliği
 /// istenince çalışır; kapalıyken hiç yoklama yapmaz.
@@ -192,43 +200,93 @@ pub fn spawn_live(app: &tauri::AppHandle) {
         LIVE_POLL,
         ClaudeLive::default(),
         |_| {
-            // (dosya, proje adı): proje yalnızca etkin dosya değişince yeniden okunur.
-            let mut cached: Option<(PathBuf, Option<String>)> = None;
-            let mut newest = NewestLog::default();
-            // (dosya, yazılma anı, durum): kuyruk yalnızca kayıt değişince okunur.
-            let mut turn: Option<(PathBuf, i64, Turn)> = None;
-            move |_cmd: Option<Refresh>| {
-                let Some(root) = claude_dir().map(|d| d.join("projects")) else {
+            let mut log = LiveLog::default();
+            let mut sessions = Sessions::default();
+            let mut mark = DoneMark::default();
+            move |cmd: Option<Seen>| {
+                let Some(dir) = claude_dir() else {
                     return ClaudeLive::default();
                 };
-                let Some((path, at)) = newest.get(&root) else {
-                    return ClaudeLive::default();
+                let now = now_ms();
+                let (state, working, done) = log.read(&dir.join("projects"), now);
+                sessions.refresh(&dir.join("sessions"));
+                let waiting = sessions.waiting(now);
+                if working || waiting.is_some() {
+                    mark.busy(now);
+                } else if done {
+                    mark.done(now);
+                } else if state == Turn::Stopped {
+                    mark.stopped();
+                }
+                let mut front = || log.path().is_some_and(|p| sessions.log_in_front(p));
+                if mark.unseen(now) && (cmd.is_some() || front()) {
+                    mark.seen();
+                }
+                let unseen = mark.unseen(now);
+                let (waiting, folder) = waiting.map_or((None, None), |(w, p)| (Some(w), p));
+                let project = match waiting {
+                    Some(_) => folder,
+                    None if working || done || unseen => log.project(),
+                    None => None,
                 };
-                let age = now_ms() - at;
-                if age > LIVE_TOOL_MS {
-                    return ClaudeLive::default();
-                }
-                if turn.as_ref().is_none_or(|(p, t, _)| *p != path || *t != at) {
-                    let now = read_tail(&path).map_or(Turn::Unknown, |b| turn_from_tail(&b));
-                    turn = Some((path.clone(), at, now));
-                }
-                let state = turn.as_ref().map_or(Turn::Unknown, |(_, _, t)| *t);
-                newest.settled = state.ended();
-                let (working, done) = live_state(state, age);
-                if !working && !done {
-                    return ClaudeLive::default();
-                }
-                if cached.as_ref().is_none_or(|(p, _)| *p != path) {
-                    cached = Some((path.clone(), project_of(&path)));
-                }
                 ClaudeLive {
                     working,
                     done,
-                    project: cached.as_ref().and_then(|(_, p)| p.clone()),
+                    waiting,
+                    unseen,
+                    project,
                 }
             }
         },
     );
+}
+
+/// En yeni kaydın durumu; içerik yalnızca kayıt değişince okunur.
+#[derive(Default)]
+struct LiveLog {
+    newest: NewestLog,
+    /// (dosya, yazılma anı, durum)
+    turn: Option<(PathBuf, i64, Turn)>,
+    /// (dosya, proje adı): proje yalnızca etkin dosya değişince yeniden okunur.
+    project: Option<(PathBuf, Option<String>)>,
+}
+
+impl LiveLog {
+    /// (durum, çalışıyor, az önce bitti)
+    fn read(&mut self, root: &Path, now: i64) -> (Turn, bool, bool) {
+        let Some((path, at)) = self.newest.get(root) else {
+            return (Turn::Unknown, false, false);
+        };
+        let age = now - at;
+        if age > LIVE_TOOL_MS {
+            return (Turn::Unknown, false, false);
+        }
+        if self
+            .turn
+            .as_ref()
+            .is_none_or(|(p, t, _)| *p != path || *t != at)
+        {
+            let turn = read_tail(&path).map_or(Turn::Unknown, |b| turn_from_tail(&b));
+            self.turn = Some((path, at, turn));
+        }
+        let state = self.turn.as_ref().map_or(Turn::Unknown, |(_, _, t)| *t);
+        self.newest.settled = state.ended();
+        let (working, done) = live_state(state, age);
+        (state, working, done)
+    }
+
+    fn path(&self) -> Option<&Path> {
+        self.turn.as_ref().map(|(p, _, _)| p.as_path())
+    }
+
+    fn project(&mut self) -> Option<String> {
+        let path = self.path()?.to_path_buf();
+        if self.project.as_ref().is_none_or(|(p, _)| *p != path) {
+            let name = project_of(&path);
+            self.project = Some((path, name));
+        }
+        self.project.as_ref().and_then(|(_, p)| p.clone())
+    }
 }
 
 /// Kaydın sonuna göre cevabın durumu.
@@ -433,8 +491,7 @@ fn project_from_tail(tail: &[u8]) -> Option<String> {
     }
     let raw = std::str::from_utf8(rest.get(..end)?).ok()?;
     let path = raw.replace("\\\\", "\\").replace("\\/", "/");
-    let name = path.rsplit(['\\', '/']).find(|s| !s.is_empty())?;
-    Some(name.to_string())
+    folder_name(&path)
 }
 
 /// Claude Code'un klasörü (`CLAUDE_CONFIG_DIR` ya da `~/.claude`).

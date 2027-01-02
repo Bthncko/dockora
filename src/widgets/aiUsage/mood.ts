@@ -1,7 +1,7 @@
 import type { WeatherKind } from "../icons";
 
 /** Yengecin sahnesi (hareketi) ve üstündekiler. */
-export type Scene = "done" | "work" | "music" | "sleep" | "rain" | "idle";
+export type Scene = "ask" | "done" | "work" | "music" | "sleep" | "rain" | "idle";
 export type Mood = {
   scene: Scene;
   phones: boolean;
@@ -9,6 +9,8 @@ export type Mood = {
   scarf: boolean;
   /** Limit dolmak üzere: yorgun yüz ve ter. */
   tired: boolean;
+  /** Yanındaki işaret: ünlem (Claude seni bekliyor) ya da onay (biten işi görmedin). */
+  badge: "ask" | "done" | null;
 };
 
 /** Claude bu kadar çalıştıysa bitince sevinir (kısa cevaplarda her seferinde değil). */
@@ -43,8 +45,11 @@ export function weatherMood(
   return kind === "snow" || c <= COLD_C ? "cold" : null;
 }
 
-/** Aynı anda birkaç durum: iş bitti > çalışma > müzik > uyku > yağmur. Kulaklık şapkayı çıkarır. */
+/** Aynı anda birkaç durum: seni bekliyor > iş bitti > çalışma > müzik > uyku > yağmur. Kulaklık şapkayı çıkarır. */
 export function pickMood(s: {
+  waiting: boolean;
+  /** Biten iş henüz görülmedi. */
+  unseen: boolean;
   cheer: boolean;
   working: boolean;
   playing: boolean;
@@ -53,17 +58,19 @@ export function pickMood(s: {
   party: boolean;
   weather: "rain" | "cold" | null;
 }): Mood {
-  const scene: Scene = s.cheer
-    ? "done"
-    : s.working
-      ? "work"
-      : s.playing
-        ? "music"
-        : s.asleep
-          ? "sleep"
-          : s.weather === "rain" && !s.party
-            ? "rain"
-            : "idle";
+  const scene: Scene = s.waiting
+    ? "ask"
+    : s.cheer
+      ? "done"
+      : s.working
+        ? "work"
+        : s.playing
+          ? "music"
+          : s.asleep
+            ? "sleep"
+            : s.weather === "rain" && !s.party
+              ? "rain"
+              : "idle";
   const cold = s.weather === "cold";
   return {
     scene,
@@ -72,6 +79,7 @@ export function pickMood(s: {
     // Laptop atkının önünü kapatır.
     scarf: cold && scene !== "work",
     tired: s.tired && scene !== "sleep" && scene !== "done",
+    badge: scene === "ask" ? "ask" : s.unseen && scene !== "done" ? "done" : null,
   };
 }
 
@@ -79,6 +87,7 @@ export function pickMood(s: {
 
 /** Sahne başına çizim aralığı (lib/frames.ts karesi; 2'nin katları). Boşta sürekli çizim yok. */
 export const SCENE_EVERY: Record<Scene, number> = {
+  ask: 2,
   done: 2,
   work: 2,
   music: 4,
@@ -99,6 +108,11 @@ const note = (n: number): [number, number] => [0, -0.5 * mod(n, 4)];
 
 export function sceneFrame(scene: Scene, n: number): Frame {
   switch (scene) {
+    case "ask": {
+      // Birkaç kez el sallar, biraz durur.
+      const k = mod(n, 16);
+      return { armR: k < 8 ? [k % 2, -1] : [0, 0], bob: [0, k < 8 && k % 2 === 1 ? -0.5 : 0] };
+    }
     case "work": {
       const pause = mod(n, 24) >= 20;
       return {

@@ -167,6 +167,7 @@ pub fn run() {
             commands::get_ai_usage,
             commands::ai_usage_refresh,
             commands::get_claude_live,
+            commands::claude_live_seen,
             commands::island_live_get,
             services::downloads::downloads_get,
             services::downloads::downloads_open,

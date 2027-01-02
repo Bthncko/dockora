@@ -11,6 +11,7 @@ import { FRAME_MS, useFrames } from "../../lib/frames";
 import { t } from "../../lib/i18n";
 import { Crab } from "../../widgets/aiUsage/Crab";
 import type { Mood } from "../../widgets/aiUsage/mood";
+import { claudeStatus } from "../../widgets/aiUsage/status";
 import { format, remainingMs } from "../../widgets/timer/clock";
 import { useTick } from "./env";
 import { EdgeDots, type Dot } from "./activityLive";
@@ -46,9 +47,9 @@ export function MusicRight() {
   );
 }
 
-/** Hap alçak: şapka ve atkı yalnız açık görünümde. */
+/** Hap alçak: şapka, atkı ve işaret yalnız açık görünümde (işaret hapın sağında). */
 export function ClaudeLeft({ mood }: { mood: Mood | null }) {
-  const slim = mood && { ...mood, hat: null, scarf: false };
+  const slim = mood && { ...mood, hat: null, scarf: false, badge: null };
   return <Crab className={styles.islandCrab} working mood={slim} />;
 }
 
@@ -60,7 +61,13 @@ function drawDots(el: HTMLElement, n: number | null) {
   });
 }
 
-export function ClaudeRight() {
+export function ClaudeRight({ live }: { live: ClaudeLive | undefined }) {
+  if (live?.waiting) return <span className={styles.islandAsk}>!</span>;
+  if (live?.unseen && !live.working) return <span className={styles.islandSeen}>✓</span>;
+  return <WorkDots />;
+}
+
+function WorkDots() {
   const ref = useRef<HTMLSpanElement>(null);
   useFrames(ref, drawDots);
   return (
@@ -88,7 +95,8 @@ export function ClaudeSection({
       <Crab className={styles.islandClaudeCrab} size={30} working mood={mood} />
       <div className={styles.islandClaudeText}>
         <span className={styles.islandClaudeTitle}>
-          {mood?.scene === "done" ? t("Claude işini bitirdi") : t("Claude Code çalışıyor")}
+          {claudeStatus(live) ??
+            (mood?.scene === "done" ? t("Claude işini bitirdi") : t("Claude Code çalışıyor"))}
         </span>
         <span className={styles.islandClaudeSub}>{live?.project ?? t("Etkin oturum")}</span>
       </div>

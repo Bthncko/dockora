@@ -6,6 +6,7 @@ pub mod audio_devices;
 pub mod audio_sessions;
 pub mod backdrop;
 pub mod battery_settings;
+pub mod claude_sessions;
 pub mod clipboard;
 pub mod dock_trial;
 pub mod downloads;

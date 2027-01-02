@@ -306,6 +306,21 @@
   gap: 3px;
 }
 
+/* Claude seni bekliyor / biten işi görmedin. */
+.islandAsk,
+.islandSeen {
+  width: 18px;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1;
+  color: #ff9f0a;
+}
+
+.islandSeen {
+  color: #30d158;
+}
+
 .islandDots i {
   display: block;
   width: 4px;

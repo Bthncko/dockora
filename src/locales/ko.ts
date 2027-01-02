@@ -437,9 +437,11 @@ const dict: Record<string, string> = {
   "Şarkı sözleri": "노래 가사",
   Bildirim: "알림",
   "Yengeç hâlleri": "게의 상태",
-  "Müzik çalarken kulaklık takar, Claude çalışırken laptop açar, boşta uyuklar. Limite, havaya ve yılbaşına göre de değişir.":
-    "음악이 재생되면 헤드폰을 쓰고, Claude가 작업하면 노트북을 열고, 한가하면 졸아요. 한도, 날씨, 새해에도 반응해요.",
+  "Müzik çalarken kulaklık takar, Claude çalışırken laptop açar, izin ya da cevap beklerken el sallar, boşta uyuklar. Limite, havaya ve yılbaşına göre de değişir.":
+    "음악이 재생되면 헤드폰을 쓰고, Claude가 작업하면 노트북을 열고, 허락이나 답변을 기다리면 손을 흔들고, 한가하면 졸아요. 한도, 날씨, 새해에도 반응해요.",
   "Claude işini bitirdi": "Claude 작업 완료",
+  "Claude izin bekliyor": "Claude가 허락을 기다려요",
+  "Claude cevabını bekliyor": "Claude가 답변을 기다려요",
   "Claude Code çalışıyor": "Claude Code 작업 중",
   "Etkin oturum": "활성 세션",
   "Oturum kullanımı": "세션 사용량",

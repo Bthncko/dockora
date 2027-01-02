@@ -179,12 +179,13 @@ export function claudeActivity(
 ): Activity {
   return {
     id: "claude",
-    priority: 60,
+    // Seni bekliyorsa sayaçların da önünde.
+    priority: live?.waiting ? 110 : 60,
     endsAt: null,
     leftW: 28,
     rightW: 18,
     left: <ClaudeLeft mood={mood} />,
-    right: <ClaudeRight />,
+    right: <ClaudeRight live={live} />,
     expanded: <ClaudeSection live={live} session={session} mood={mood} />,
   };
 }
@@ -554,7 +555,23 @@ export function useActivities({ isl, media, musicSection, shelf, clipboard }: In
   const swOn = isl.liveStopwatch && !!sw && (sw.startedAt !== null || sw.elapsedMs > 0);
   // Bitince birkaç saniye daha durur: yengeç sevinir.
   const cheer = useCheer(claudeLive);
-  const claudeOn = isl.liveClaude && (!!claudeLive?.working || cheer);
+  const claudeOn =
+    isl.liveClaude &&
+    (!!claudeLive?.working || cheer || !!claudeLive?.waiting || !!claudeLive?.unseen);
+  // Claude seni bekliyor ve penceresi önde değil: her soru için bir kez haber.
+  const askSince = claudeLive?.waiting?.away ? claudeLive.waiting.since : null;
+  const asked = useRef<number | null>(null);
+  const [asking, setAsking] = useState(false);
+  useEffect(() => {
+    if (!isl.liveClaude || askSince === null || asked.current === askSince) return;
+    asked.current = askSince;
+    setAsking(true);
+    const id = window.setTimeout(() => setAsking(false), ALERT_MS);
+    return () => {
+      window.clearTimeout(id);
+      setAsking(false);
+    };
+  }, [isl.liveClaude, askSince]);
   const musicOn = isl.idleMedia && !!media?.playing;
   // Şarkı sözleri: yalnız ayar açık, ada görünür ve müzik çalarken (ağ isteği yalnız o zaman).
   const lyrics = useLyrics(isl.liveLyrics && musicOn && isl.idle !== "hidden", media);
@@ -628,5 +645,5 @@ export function useActivities({ isl, media, musicSection, shelf, clipboard }: In
     (startTimer || startSw) && !shelf.dragging ? (
       <Starters timer={startTimer} stopwatch={startSw} isl={isl} />
     ) : null;
-  return { list, starters, alerting, hasMusic: musicOn };
+  return { list, starters, alerting: alerting || asking, hasMusic: musicOn };
 }

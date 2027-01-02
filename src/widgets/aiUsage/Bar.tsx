@@ -1,4 +1,4 @@
-import { commands, events } from "../../lib/ipc";
+import { commands, events, report } from "../../lib/ipc";
 import { usePreview } from "../../lib/preview";
 import { useConfig } from "../../lib/store";
 import { togglePopup } from "../../lib/popup";
@@ -9,6 +9,7 @@ import { current, remaining, resetTime, useMinute } from "./format";
 import styles from "./Bar.module.css";
 import { Crab } from "./Crab";
 import { useCheer, useCrabMood } from "./useCrabMood";
+import { claudeStatus } from "./status";
 import { pct, t } from "../../lib/i18n";
 
 /**
@@ -44,6 +45,7 @@ export function AiUsageBar() {
       interactive
       className={styles.tile}
       title={[
+        ...(claudeStatus(live) ? [claudeStatus(live)] : []),
         line(t("Oturum (5 saat)"), session),
         line(t("Haftalık"), weekly),
         ...(usage.limitsError ? [t(usage.limitsError)] : []),
@@ -52,6 +54,9 @@ export function AiUsageBar() {
         s: session ? t("yüzde {p}", { p: session.percent }) : t("bilinmiyor"),
         w: weekly ? t("yüzde {p}", { p: weekly.percent }) : t("bilinmiyor"),
       })}
+      onPointerLeave={() => {
+        if (live?.unseen) commands.claudeLiveSeen().catch(report("claude_live_seen"));
+      }}
       onClick={(e) => togglePopup("aiUsage", e.currentTarget)}
     >
       <Crab className={`${styles.icon} ${LK.icon}`} mood={preview ? null : mood} />

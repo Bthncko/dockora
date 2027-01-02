@@ -14,7 +14,7 @@ export function AiUsageOptions({
     <Row
       label={t("Yengeç hâlleri")}
       hint={t(
-        "Müzik çalarken kulaklık takar, Claude çalışırken laptop açar, boşta uyuklar. Limite, havaya ve yılbaşına göre de değişir.",
+        "Müzik çalarken kulaklık takar, Claude çalışırken laptop açar, izin ya da cevap beklerken el sallar, boşta uyuklar. Limite, havaya ve yılbaşına göre de değişir.",
       )}
     >
       <Toggle

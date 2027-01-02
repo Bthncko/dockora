@@ -58,6 +58,8 @@ export function useCrabMood({
   const now = useMinute();
   const on = config?.widgets.aiUsage?.moods ?? true;
   const working = !!live?.working;
+  const waiting = !!live?.waiting;
+  const unseen = !!live?.unseen;
 
   // Son hareket: Claude ya da müzik başladı / durdu.
   const [activeAt, setActiveAt] = useState(() => Date.now());
@@ -81,7 +83,10 @@ export function useCrabMood({
   const party = isParty(date);
   const tired = !!session && (session.warning || session.percent >= 80);
   return useMemo(
-    () => (on ? pickMood({ cheer, working, playing, asleep, tired, party, weather }) : null),
-    [on, cheer, working, playing, asleep, tired, party, weather],
+    () =>
+      on
+        ? pickMood({ waiting, unseen, cheer, working, playing, asleep, tired, party, weather })
+        : null,
+    [on, waiting, unseen, cheer, working, playing, asleep, tired, party, weather],
   );
 }

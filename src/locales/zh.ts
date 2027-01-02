@@ -428,9 +428,11 @@ const dict: Record<string, string> = {
   "Şarkı sözleri": "歌词",
   Bildirim: "通知",
   "Yengeç hâlleri": "螃蟹的状态",
-  "Müzik çalarken kulaklık takar, Claude çalışırken laptop açar, boşta uyuklar. Limite, havaya ve yılbaşına göre de değişir.":
-    "播放音乐时戴上耳机，Claude 工作时打开笔记本电脑，空闲时打瞌睡。还会随额度、天气和新年变化。",
+  "Müzik çalarken kulaklık takar, Claude çalışırken laptop açar, izin ya da cevap beklerken el sallar, boşta uyuklar. Limite, havaya ve yılbaşına göre de değişir.":
+    "播放音乐时戴上耳机，Claude 工作时打开笔记本电脑，等待你许可或回答时挥手，空闲时打瞌睡。还会随额度、天气和新年变化。",
   "Claude işini bitirdi": "Claude 已完成",
+  "Claude izin bekliyor": "Claude 正在等待你的许可",
+  "Claude cevabını bekliyor": "Claude 正在等待你的回答",
   "Claude Code çalışıyor": "Claude Code 正在工作",
   "Etkin oturum": "活动会话",
   "Oturum kullanımı": "会话用量",

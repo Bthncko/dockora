@@ -129,6 +129,10 @@ const SCENES = Object.fromEntries(
 
 /** Kolların yeri [sol, sağ]: laptopta, şemsiyede ve sevinirken farklı. */
 const ARMS: Partial<Record<Scene, [[number, number], [number, number]]>> = {
+  ask: [
+    [0, 3],
+    [12, 0],
+  ],
   work: [
     [1, 6],
     [11, 6],

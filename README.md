@@ -38,8 +38,10 @@ yana durur.
 ![Ada](docs/screenshots/island.gif)
 
 Yengeç ne olduğuna göre hâl alır: müzik çalarken kulaklık takar, Claude Code çalışırken
-laptopunda yazar, iş bitince sevinir, boşta kalınca uyur. Hem adada hem dock'taki yapay
-zekâ göstergesinde çıkar; istemezsen göstergenin ayarlarından **Yengeç hâlleri**'ni kapat.
+laptopunda yazar, iş bitince sevinir, boşta kalınca uyur. Claude senden izin ya da cevap
+bekliyorsa el sallar; sen başka penceredeyken biten işin yanında, bakana kadar yeşil bir
+işaret kalır. Hem adada hem dock'taki yapay zekâ göstergesinde çıkar; istemezsen
+göstergenin ayarlarından **Yengeç hâlleri**'ni kapat.
 
 ![Yengeç hâlleri](docs/screenshots/crab-tr.gif)
 
@@ -184,7 +186,7 @@ klasöründe durur. Dışarıya yalnızca şu bağlantılar yapılır:
   dosyasındaki oturum token'ını **yalnızca okur** ve sadece Anthropic'e, limitlerini
   sormak için gönderir; token kaydedilmez, değiştirilmez, yenilenmez. Bilgisayardaki
   Claude Code kayıtlarından yalnızca sayılar (istek ve token adedi, model), proje klasörünün
-  adı ve cevabın bitip bitmediği okunur;
+  adı, cevabın bitip bitmediği ve Claude'un senden izin ya da cevap bekleyip beklemediği okunur;
   mesaj metinleri saklanmaz ve hiçbir yere gönderilmez. Widget'ı kaldırınca hiçbiri
   yapılmaz.
 - **Bildirimler:** "Bildirimler dock tarzında" açıkken Windows bildirimleri dock'un

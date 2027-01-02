@@ -137,12 +137,28 @@ const CONFETTI: [number, string][] = [
 const zPath = (x: number, y: number) =>
   `M${x} ${y}h2v.5h-.5v.5h-.5v.5h1v.5h-2v-.5h.5v-.5h.5v-.5h-1z`;
 
+const ASK = "#FF9F0A";
+const OK = "#30D158";
+const BADGES = {
+  ask: [
+    [15.5, -4, 2, 4, ASK],
+    [15.5, 1, 2, 1.5, ASK],
+  ],
+  done: [
+    [13, -1.5, 1.5, 1.5, OK],
+    [14, -0.5, 1.5, 1.5, OK],
+    [15, -1.5, 1.5, 1.5, OK],
+    [16, -2.5, 1.5, 1.5, OK],
+  ],
+} satisfies Record<string, Box[]>;
+
 /** Yengecin çevresinde süzülenler (hareketleri: mood.ts `sceneFrame`). */
 export function Around({ mood }: { mood: Mood }) {
   const { scene } = mood;
   return (
     <>
-      {mood.phones && scene !== "done" && (
+      {mood.badge && <Boxes of={BADGES[mood.badge]} />}
+      {mood.phones && scene !== "done" && !mood.badge && (
         <g data-part="note">
           <Boxes
             of={[
@@ -154,7 +170,7 @@ export function Around({ mood }: { mood: Mood }) {
           />
         </g>
       )}
-      {scene === "sleep" && (
+      {scene === "sleep" && !mood.badge && (
         <g style={{ fill: "var(--text-2)" }}>
           <path data-part="z1" d={zPath(12, -2)} />
           <path data-part="z2" d={zPath(14, -4.5)} />

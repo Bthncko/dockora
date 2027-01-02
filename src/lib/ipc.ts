@@ -685,8 +685,15 @@ export type AiUsage = {
 } | null;
 
 /** Claude Code şu an çalışıyor mu; `project`: çalışılan klasörün adı. */
-/** `done`: cevap az önce tamamlandı (kısa süre). */
-export type ClaudeLive = { working: boolean; done: boolean; project: string | null };
+/** `done`: cevap az önce tamamlandı (kısa süre). `unseen`: biten iş henüz görülmedi. */
+export type ClaudeLive = {
+  working: boolean;
+  done: boolean;
+  /** Claude kullanıcıyı bekliyor; `away`: penceresi önde değil. */
+  waiting: { kind: "permission" | "answer"; since: number; away: boolean } | null;
+  unseen: boolean;
+  project: string | null;
+};
 
 /** Bir izni (mikrofon, kamera, ekran yakalama) kullanan uygulama; `since`: Unix ms. */
 export type LiveSource = { name: string; since: number };
@@ -937,6 +944,8 @@ export const commands = {
   /** Beklemeden yeniden oku; sonuç `events.aiUsage` ile gelir. */
   aiUsageRefresh: () => invoke<void>("ai_usage_refresh"),
   getClaudeLive: () => invoke<ClaudeLive>("get_claude_live"),
+  /** "Bitti" işareti görüldü. */
+  claudeLiveSeen: () => invoke<void>("claude_live_seen"),
   islandLiveGet: () => invoke<IslandLive>("island_live_get"),
   downloadsGet: () => invoke<DownloadsLive>("downloads_get"),
   downloadsOpen: (path: string) => invoke<void>("downloads_open", { path }),

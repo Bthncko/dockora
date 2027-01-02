@@ -12,6 +12,8 @@ import {
 
 const mood = (s = {}) =>
   pickMood({
+    waiting: false,
+    unseen: false,
     cheer: false,
     working: false,
     playing: false,
@@ -22,8 +24,9 @@ const mood = (s = {}) =>
     ...s,
   });
 
-test("öncelik: iş bitti > çalışma > müzik > uyku > yağmur", () => {
+test("öncelik: seni bekliyor > iş bitti > çalışma > müzik > uyku > yağmur", () => {
   const all = { cheer: true, working: true, playing: true, asleep: true, weather: "rain" };
+  assert.equal(mood({ ...all, waiting: true }).scene, "ask");
   assert.equal(mood(all).scene, "done");
   assert.equal(mood({ ...all, cheer: false }).scene, "work");
   assert.equal(mood({ ...all, cheer: false, working: false }).scene, "music");
@@ -52,6 +55,14 @@ test("yorgunluk yalnız yüzü değiştirir; uykuda ve sevinirken yok", () => {
   assert.deepEqual([m.scene, m.tired], ["work", true]);
   assert.equal(mood({ tired: true, asleep: true }).tired, false);
   assert.equal(mood({ tired: true, cheer: true }).tired, false);
+});
+
+test("işaret: beklerken ünlem; görülmemiş iş onay (sevinirken yok)", () => {
+  assert.equal(mood({ waiting: true, unseen: true }).badge, "ask");
+  assert.deepEqual([mood({ unseen: true }).badge, mood({ unseen: true }).scene], ["done", "idle"]);
+  assert.equal(mood({ unseen: true, asleep: true }).badge, "done");
+  assert.equal(mood({ unseen: true, cheer: true }).badge, null);
+  assert.equal(mood().badge, null);
 });
 
 test("hava: yağış türü, soğuk sınırı, Fahrenheit, eski veri", () => {

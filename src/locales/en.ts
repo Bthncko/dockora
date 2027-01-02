@@ -1097,9 +1097,11 @@ export const EN: Record<string, string> = {
   "Bir uygulama": "An app",
   "Prize takılı": "Plugged in",
   "Yengeç hâlleri": "Crab moods",
-  "Müzik çalarken kulaklık takar, Claude çalışırken laptop açar, boşta uyuklar. Limite, havaya ve yılbaşına göre de değişir.":
-    "It wears headphones while music plays, opens a laptop while Claude works and dozes off when idle. It also reacts to your limit, the weather and New Year.",
+  "Müzik çalarken kulaklık takar, Claude çalışırken laptop açar, izin ya da cevap beklerken el sallar, boşta uyuklar. Limite, havaya ve yılbaşına göre de değişir.":
+    "It wears headphones while music plays, opens a laptop while Claude works, waves when Claude needs your permission or answer, and dozes off when idle. It also reacts to your limit, the weather and New Year.",
   "Claude işini bitirdi": "Claude is done",
+  "Claude izin bekliyor": "Claude needs your permission",
+  "Claude cevabını bekliyor": "Claude is waiting for your answer",
   "Claude Code çalışıyor": "Claude Code is working",
   "Etkin oturum": "Active session",
   "Oturum kullanımı": "Session usage",

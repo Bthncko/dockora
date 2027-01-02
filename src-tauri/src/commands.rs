@@ -993,6 +993,12 @@ pub fn get_claude_live(
     live.get()
 }
 
+/// Kullanıcı yengecin "bitti" işaretini gördü: işaret kalkar.
+#[tauri::command]
+pub fn claude_live_seen(live: State<crate::services::ai_usage::ClaudeLiveService>) {
+    live.send(crate::services::ai_usage::Seen);
+}
+
 /// Ada: mikrofon / kamera / ekran yakalama / şarj durumu (`island-live://changed`).
 #[tauri::command]
 pub fn island_live_get(
