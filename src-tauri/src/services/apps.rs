@@ -409,13 +409,33 @@ pub fn handle_menu_event(app: &AppHandle, menu_id: &str) {
 // Yoklayıcı
 // ---------------------------------------------------------------------------
 
-/// (exe, aumid, ilk görülme).
-type WindowIdentity = (Option<String>, Option<String>, Instant);
+struct WindowIdentity {
+    exe: Option<String>,
+    aumid: Option<String>,
+    first_seen: Instant,
+    /// Pencerenin AUMID'si en son ne zaman soruldu.
+    checked: Instant,
+}
+
+impl WindowIdentity {
+    /// Pencerenin yazdığı AUMID'yi gerekiyorsa yeniden okur. `read` `None`
+    /// dönerse bilinen kimlik korunur (paketli sürecin AUMID'si pencerede yazmaz).
+    fn refresh(&mut self, now: Instant, read: impl FnOnce() -> Option<String>) {
+        let fresh = now.duration_since(self.first_seen) < AUMID_GRACE;
+        if !fresh && now.duration_since(self.checked) < AUMID_RECHECK {
+            return;
+        }
+        self.checked = now;
+        if let Some(aumid) = read() {
+            self.aumid = Some(aumid);
+        }
+    }
+}
 
 #[derive(Default)]
 struct PollerCache {
-    /// (hwnd, pid) → (exe, aumid, ilk görülme). Pencere yaşadıkça bunlar değişmez;
-    /// yalnızca AUMID'siz pencere ilk saniyelerde yeniden sorulur (bkz. `AUMID_GRACE`).
+    /// (hwnd, pid) → kimlik. Exe değişmez; AUMID sonradan değişebilir
+    /// (bkz. `AUMID_GRACE`).
     windows: HashMap<(isize, u32), WindowIdentity>,
     meta: HashMap<String, AppMeta>,
     /// AUMID'si olup kabukta çözülemeyen uygulamalar → son deneme. Açılışta kabuk
@@ -427,10 +447,13 @@ struct PollerCache {
     last_foreground: isize,
 }
 
-/// Bazı uygulamalar pencerenin AUMID'sini pencere açıldıktan sonra yazar (ör.
-/// Firefox web uygulamaları: `-taskbar-tab`). Bu süre boyunca AUMID'siz pencere
-/// yeniden sorulur; yoksa o pencere tarayıcının grubunda kalırdı.
+/// Bazı uygulamalar pencerenin AUMID'sini pencere açıldıktan sonra yazar ya da
+/// değiştirir: Firefox web uygulaması (`-taskbar-tab`) penceresi önce Firefox'un
+/// kendi AUMID'siyle görünebilir. Bu süre boyunca her yoklamada yeniden sorulur;
+/// yoksa o pencere tarayıcının grubunda kalırdı.
 const AUMID_GRACE: Duration = Duration::from_secs(15);
+/// Sonrasında seyrek denetim: yavaş açılan pencere de sonunda yerine geçer.
+const AUMID_RECHECK: Duration = Duration::from_secs(10);
 const UNRESOLVED_RETRY: Duration = Duration::from_secs(20);
 
 fn unresolved(meta: &AppMeta) -> bool {
@@ -508,16 +531,20 @@ fn build(app: &AppHandle, cache: &mut PollerCache) -> (Vec<AppItem>, HashMap<Str
 
     let mut groups: HashMap<String, Vec<WindowInfo>> = HashMap::new();
     let mut seen_order: Vec<String> = Vec::new();
+    let now = Instant::now();
     for raw in raws {
         let entry = cache.windows.entry((raw.hwnd, raw.pid)).or_insert_with(|| {
             // Önce pencereye yazılmış AUMID, yoksa paketli sürecin kimliği.
             let aumid = window_aumid(raw.hwnd).or_else(|| process_aumid(raw.pid));
-            (process_image(raw.pid), aumid, Instant::now())
+            WindowIdentity {
+                exe: process_image(raw.pid),
+                aumid,
+                first_seen: now,
+                checked: now,
+            }
         });
-        if entry.1.is_none() && entry.2.elapsed() < AUMID_GRACE {
-            entry.1 = window_aumid(raw.hwnd);
-        }
-        let (exe, aumid) = (entry.0.clone(), entry.1.clone());
+        entry.refresh(now, || window_aumid(raw.hwnd));
+        let (exe, aumid) = (entry.exe.clone(), entry.aumid.clone());
         // Gruplama anahtarı: AUMID varsa o, yoksa küçük harfli exe yolu.
         let id = match (&aumid, &exe) {
             (Some(a), _) => a.clone(),
@@ -596,5 +623,45 @@ fn resolve_meta(aumid: Option<&str>, exe: Option<&str>, fallback_name: &str) -> 
         exe: exe.map(str::to_string),
         aumid: aumid.map(str::to_string),
         launch: launch_target(exe, aumid, info.aumid_resolves),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn identity(aumid: Option<&str>, now: Instant) -> WindowIdentity {
+        WindowIdentity {
+            exe: None,
+            aumid: aumid.map(str::to_string),
+            first_seen: now,
+            checked: now,
+        }
+    }
+
+    #[test]
+    fn web_app_window_leaves_the_browser_group() {
+        let t0 = Instant::now();
+        let mut w = identity(Some("firefox"), t0);
+        w.refresh(t0 + Duration::from_secs(2), || Some("hbomax".into()));
+        assert_eq!(w.aumid.as_deref(), Some("hbomax"));
+    }
+
+    #[test]
+    fn late_change_is_still_noticed_but_rarely_asked() {
+        let t0 = Instant::now();
+        let mut w = identity(Some("firefox"), t0);
+        w.refresh(t0 + Duration::from_secs(60), || Some("firefox".into()));
+        w.refresh(t0 + Duration::from_secs(65), || panic!("erken soruldu"));
+        w.refresh(t0 + Duration::from_secs(70), || Some("hbomax".into()));
+        assert_eq!(w.aumid.as_deref(), Some("hbomax"));
+    }
+
+    #[test]
+    fn packaged_identity_is_kept_when_window_has_none() {
+        let t0 = Instant::now();
+        let mut w = identity(Some("Spotify!App"), t0);
+        w.refresh(t0 + Duration::from_secs(1), || None);
+        assert_eq!(w.aumid.as_deref(), Some("Spotify!App"));
     }
 }
